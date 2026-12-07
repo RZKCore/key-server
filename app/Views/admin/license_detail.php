@@ -21,7 +21,7 @@ $statusClass = in_array($status, ['valid', 'disabled', 'inactive', 'expired'], t
 <aside class="sidebar" aria-label="Navegação principal">
   <div class="brand"><div class="brand-mark">KS</div><div><div class="brand-name">Key Server</div><span class="brand-caption">Administração</span></div></div>
   <div class="nav-label">Workspace</div>
-  <nav class="nav"><a href="<?= site_url('admin') ?>"><span class="nav-icon">◫</span>Visão geral</a><a class="active" href="<?= site_url('admin/licenses') ?>"><span class="nav-icon">▤</span>Licenças</a><a href="<?= site_url('admin/activations') ?>"><span class="nav-icon">◎</span>Ativações</a><a href="<?= site_url('admin/updates') ?>"><span class="nav-icon">↻</span>Atualizações</a><a href="<?= site_url('admin') ?>#integracao"><span class="nav-icon">⌘</span>Integração API</a></nav>
+  <nav class="nav"><a href="<?= site_url('admin') ?>"><span class="nav-icon">◫</span>Visão geral</a><a class="active" href="<?= site_url('admin/licenses') ?>"><span class="nav-icon">▤</span>Licenças</a><a href="<?= site_url('admin/activations') ?>"><span class="nav-icon">◎</span>Ativações</a><a href="<?= site_url('admin/logs') ?>"><span class="nav-icon">≡</span>Registros</a><a href="<?= site_url('admin/updates') ?>"><span class="nav-icon">↻</span>Atualizações</a><a href="<?= site_url('admin') ?>#integracao"><span class="nav-icon">⌘</span>Integração API</a></nav>
   <div class="sidebar-bottom"><strong>Key Server</strong>Detalhes da licença e atividade associada.</div>
 </aside>
 <main class="main">

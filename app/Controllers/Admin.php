@@ -241,6 +241,105 @@ class Admin extends Controller
         return redirect()->to(site_url('admin/activations') . ($query !== '' ? '?' . http_build_query(['q' => $query]) : ''));
     }
 
+    public function logs(): string|\CodeIgniter\HTTP\RedirectResponse
+    {
+        if (! session()->get('admin_id')) {
+            return redirect()->to(site_url('admin/login'));
+        }
+
+        $db = db_connect();
+        $filters = $this->logFilters();
+        $perPage = 50;
+        $builder = $this->filterLogQuery($db->table('license_logs'), $filters);
+        $count = $builder->countAllResults(false);
+        $totalPages = max(1, (int) ceil($count / $perPage));
+        $rawPage = filter_var($this->request->getGet('page'), FILTER_VALIDATE_INT);
+        $page = min(max(1, $rawPage === false ? 1 : $rawPage), $totalPages);
+        $logs = $builder->orderBy('created_at', 'DESC')->orderBy('id', 'DESC')
+            ->limit($perPage, ($page - 1) * $perPage)->get()->getResultArray();
+
+        $actions = array_column($db->table('license_logs')->select('action')->distinct()->orderBy('action')->get()->getResultArray(), 'action');
+        $statuses = array_column($db->table('license_logs')->select('status')->distinct()->orderBy('status')->get()->getResultArray(), 'status');
+        $params = array_filter($filters, static fn ($value): bool => $value !== '');
+        $pageLinks = [];
+        for ($number = max(1, $page - 2); $number <= min($totalPages, $page + 2); $number++) {
+            $pageLinks[] = ['number' => $number, 'url' => site_url('admin/logs') . '?' . http_build_query($params + ['page' => $number])];
+        }
+        $previousUrl = site_url('admin/logs') . '?' . http_build_query($params + ['page' => max(1, $page - 1)]);
+        $nextUrl = site_url('admin/logs') . '?' . http_build_query($params + ['page' => min($totalPages, $page + 1)]);
+
+        return view('admin/logs', [
+            'username' => session()->get('admin_username'),
+            'logs' => $logs,
+            'count' => $count,
+            'page' => $page,
+            'totalPages' => $totalPages,
+            'pageLinks' => $pageLinks,
+            'previousUrl' => $previousUrl,
+            'nextUrl' => $nextUrl,
+            'start' => $count === 0 ? 0 : (($page - 1) * $perPage) + 1,
+            'end' => min($page * $perPage, $count),
+            'filters' => $filters,
+            'actions' => $actions,
+            'statuses' => $statuses,
+            'exportUrl' => site_url('admin/logs/export') . ($params ? '?' . http_build_query($params) : ''),
+            'csrf' => csrf_field(),
+            'version' => trim((string) @file_get_contents(ROOTPATH . 'VERSION')) ?: 'desconhecida',
+        ]);
+    }
+
+    public function exportLogs(): \CodeIgniter\HTTP\ResponseInterface|\CodeIgniter\HTTP\RedirectResponse
+    {
+        if (! session()->get('admin_id')) {
+            return redirect()->to(site_url('admin/login'));
+        }
+
+        $filters = $this->logFilters();
+        $rows = $this->filterLogQuery(db_connect()->table('license_logs'), $filters)
+            ->orderBy('created_at', 'DESC')->orderBy('id', 'DESC')->get()->getResultArray();
+        $stream = fopen('php://temp', 'r+');
+        fwrite($stream, "\xEF\xBB\xBF");
+        fputcsv($stream, ['ID', 'Data', 'Chave', 'Ação', 'Domínio', 'Endereço IP', 'Resultado']);
+        foreach ($rows as $row) {
+            $values = [(string) $row['id'], $row['created_at'], $row['license_key'], $row['action'], $row['site_url'], $row['ip_address'], $row['status']];
+            foreach ($values as &$value) {
+                if (preg_match('/^[\\s]*[=+@-]/u', $value)) $value = "'" . $value;
+            }
+            unset($value);
+            fputcsv($stream, $values);
+        }
+        rewind($stream);
+        $csv = stream_get_contents($stream);
+        fclose($stream);
+        return $this->response->download('registros-' . date('Y-m-d') . '.csv', $csv, true)->setHeader('Content-Type', 'text/csv; charset=UTF-8');
+    }
+
+    private function logFilters(): array
+    {
+        $filters = [];
+        foreach (['q' => 128, 'action' => 32, 'status' => 32] as $field => $limit) {
+            $value = $this->request->getGet($field);
+            $filters[$field] = is_string($value) ? mb_substr(trim($value), 0, $limit) : '';
+        }
+        foreach (['from', 'to'] as $field) {
+            $value = $this->request->getGet($field);
+            $filters[$field] = is_string($value) && preg_match('/^\d{4}-\d{2}-\d{2}$/', $value) && strtotime($value) !== false ? $value : '';
+        }
+        return $filters;
+    }
+
+    private function filterLogQuery(BaseBuilder $builder, array $filters): BaseBuilder
+    {
+        if ($filters['q'] !== '') {
+            $builder->groupStart()->like('license_key', $filters['q'])->orLike('site_url', $filters['q'])->groupEnd();
+        }
+        if ($filters['action'] !== '') $builder->where('action', $filters['action']);
+        if ($filters['status'] !== '') $builder->where('status', $filters['status']);
+        if ($filters['from'] !== '') $builder->where('created_at >=', $filters['from'] . ' 00:00:00');
+        if ($filters['to'] !== '') $builder->where('created_at <=', $filters['to'] . ' 23:59:59');
+        return $builder;
+    }
+
     public function licenseDetail(int $id): string|\CodeIgniter\HTTP\RedirectResponse
     {
         if (! session()->get('admin_id')) {
