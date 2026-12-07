@@ -24,7 +24,7 @@ $statusLabels = ['valid' => 'Válida', 'disabled' => 'Desativada', 'inactive' =>
     <a href="<?= site_url('admin/blocked-targets') ?>"><span class="nav-icon">⊘</span>Bloqueios</a>
     <a href="<?= site_url('admin/theme') ?>"><span class="nav-icon">◈</span>Versões Dooplay</a>
     <a href="<?= site_url('admin/updates') ?>"><span class="nav-icon">↻</span>Atualizações</a>
-    <a href="#integracao"><span class="nav-icon">⌘</span>Integração API</a>
+    <a href="<?= site_url('admin/integrations') ?>"><span class="nav-icon">⌘</span>API e integrações</a>
   </nav>
   <div class="sidebar-bottom"><strong>Key Server</strong>Gerencie licenças e versões do seu servidor.</div>
 </aside>
@@ -55,11 +55,10 @@ $statusLabels = ['valid' => 'Válida', 'disabled' => 'Desativada', 'inactive' =>
         <div class="update-actions"><span class="update-limit">As licenças e configurações ficam preservadas.</span><a class="primary" href="<?= site_url('admin/updates') ?>">Abrir atualizações&nbsp; →</a></div>
         <?php if ($updates): ?><div class="history"><?php foreach (array_slice($updates, 0, 3) as $update): ?><div class="history-row"><div><div class="history-version"><?= esc($update['version']) ?></div><div class="history-meta"><?= esc($update['applied_at']) ?></div></div><span class="history-count"><?= esc($update['files_updated']) ?> arquivos</span></div><?php endforeach ?></div><?php endif ?>
       </section>
-      <section class="panel" id="integracao"><div class="panel-head"><div><div class="section-kicker">Desenvolvedores</div><h2 class="panel-title">Token da API</h2><p class="panel-description">Use em <code>Authorization: Bearer</code> nas chamadas administrativas.</p></div></div><div class="token-field"><input id="apiToken" type="password" value="<?= esc($apiToken) ?>" readonly aria-label="Token administrativo"><button class="quiet" type="button" id="toggleToken">Mostrar</button><button class="secondary" type="button" data-copy-token>Copiar</button></div><div class="token-warning"><span>!</span><span>Este token permite administrar licenças. Compartilhe apenas com integrações confiáveis.</span></div><div class="api-meta">Endpoint: <code>/api_admin.php</code></div></section>
+      <section class="panel" id="integracao"><div class="panel-head"><div><div class="section-kicker">Desenvolvedores</div><h2 class="panel-title">API e integrações</h2><p class="panel-description">Consulte o endpoint administrativo, as ações disponíveis e gerencie seu token de acesso.</p></div></div><div class="api-meta">Endpoint: <code>/api_admin.php</code></div><div class="update-actions"><span class="update-limit">Token mascarado e rotacionável</span><a class="primary" href="<?= site_url('admin/integrations') ?>">Abrir integrações&nbsp; →</a></div></section>
     </div>
   </div>
 </main>
 </div>
-<script>const token=document.getElementById('apiToken'),toggle=document.getElementById('toggleToken'),copy=document.querySelector('[data-copy-token]');toggle.addEventListener('click',()=>{const visible=token.type==='text';token.type=visible?'password':'text';toggle.textContent=visible?'Mostrar':'Ocultar'});copy.addEventListener('click',async()=>{try{await navigator.clipboard.writeText(token.value);const old=copy.textContent;copy.textContent='Copiado';setTimeout(()=>copy.textContent=old,1300)}catch{token.focus();token.select()}});</script>
 </body>
 </html>

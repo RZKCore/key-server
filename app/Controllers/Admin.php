@@ -52,7 +52,6 @@ class Admin extends Controller
             'active' => $db->table('licenses')->where('status', 'valid')->groupStart()->where('expires_at', null)->orWhere('expires_at >=', $today)->groupEnd()->countAllResults(),
             'sites' => $db->table('license_sites')->countAllResults(),
             'recentLicenses' => $db->table('licenses')->orderBy('id', 'DESC')->limit(8)->get()->getResultArray(),
-            'apiToken' => (string) ($db->table('app_settings')->where('setting_key', 'api_token')->get()->getRow('setting_value') ?? ''),
             'csrf' => csrf_field(),
             'version' => trim((string) @file_get_contents(ROOTPATH . 'VERSION')) ?: 'desconhecida',
             'updates' => $updates,
@@ -449,6 +448,63 @@ class Admin extends Controller
         $normalized = filter_var($host, FILTER_VALIDATE_IP, FILTER_FLAG_IPV6) ? '[' . $host . ']' : $host;
         if (isset($parts['port'])) $normalized .= ':' . (int) $parts['port'];
         return strlen($normalized) <= 255 ? $normalized : null;
+    }
+
+    public function integrations(): string|\CodeIgniter\HTTP\RedirectResponse
+    {
+        if (! session()->get('admin_id')) {
+            return redirect()->to(site_url('admin/login'));
+        }
+
+        $db = db_connect();
+        $logs = $db->table('license_logs')->orderBy('created_at', 'DESC')->orderBy('id', 'DESC')->limit(15)->get()->getResultArray();
+        return view('admin/integrations', [
+            'username' => session()->get('admin_username'),
+            'logs' => $logs,
+            'endpoint' => site_url('api_admin.php'),
+            'csrf' => csrf_field(),
+            'csrfName' => csrf_token(),
+            'version' => trim((string) @file_get_contents(ROOTPATH . 'VERSION')) ?: 'desconhecida',
+        ]);
+    }
+
+    public function revealApiToken(): \CodeIgniter\HTTP\ResponseInterface|\CodeIgniter\HTTP\RedirectResponse
+    {
+        if (! session()->get('admin_id')) {
+            return redirect()->to(site_url('admin/login'));
+        }
+
+        $token = (string) (db_connect()->table('app_settings')->where('setting_key', 'api_token')->get()->getRow('setting_value') ?? '');
+        return $this->response->setJSON(['ok' => true, 'token' => $token, 'csrf' => csrf_hash()]);
+    }
+
+    public function rotateApiToken(): \CodeIgniter\HTTP\RedirectResponse
+    {
+        if (! session()->get('admin_id')) {
+            return redirect()->to(site_url('admin/login'));
+        }
+
+        $db = db_connect();
+        $token = bin2hex(random_bytes(32));
+        try {
+            $db->transStart();
+            $exists = $db->table('app_settings')->where('setting_key', 'api_token')->countAllResults();
+            if ($exists) {
+                $db->table('app_settings')->where('setting_key', 'api_token')->update(['setting_value' => $token]);
+            } else {
+                $db->table('app_settings')->insert(['setting_key' => 'api_token', 'setting_value' => $token]);
+            }
+            $db->transComplete();
+            if ($db->transStatus() !== true) {
+                throw new \RuntimeException('Token update failed.');
+            }
+        } catch (\Throwable $exception) {
+            log_message('error', 'Admin API token rotation failed: {message}', ['message' => $exception->getMessage()]);
+            session()->setFlashdata('admin_error', 'Não foi possível rotacionar o token. Nenhuma alteração foi confirmada.');
+            return redirect()->to(site_url('admin/integrations'));
+        }
+        session()->setFlashdata('admin_message', 'Token rotacionado. Atualize imediatamente todas as integrações que usavam o token anterior.');
+        return redirect()->to(site_url('admin/integrations'));
     }
 
     public function theme(): string|\CodeIgniter\HTTP\RedirectResponse
