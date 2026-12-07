@@ -11,6 +11,14 @@ if ($_SERVER['REQUEST_METHOD'] === 'OPTIONS') {
 
 $config = require __DIR__ . '/config.php';
 
+function requestString(string $key): ?string {
+    if (!array_key_exists($key, $_REQUEST)) {
+        return null;
+    }
+    $value = $_REQUEST[$key];
+    return is_string($value) || is_int($value) ? trim((string) $value) : '';
+}
+
 function jsonResponse(array $data, int $status = 200): void {
     header('Content-Type: application/json; charset=utf-8');
     http_response_code($status);
@@ -59,25 +67,101 @@ function getDb(array $db): PDO {
 }
 
 function normalizeSiteUrl(?string $url): string {
-    if (!$url) {
+    if ($url === null) {
         return 'default';
     }
-    $parsed = parse_url(trim($url));
-    return strtolower($parsed['host'] ?? trim($url));
+    $url = trim($url);
+    if ($url === '' || strlen($url) > 2048) {
+        return '';
+    }
+    $hasScheme = preg_match('~^[A-Za-z][A-Za-z0-9+.-]*://~', $url) === 1;
+    $parsed = parse_url($hasScheme ? $url : '//' . $url);
+    if (!is_array($parsed) || empty($parsed['host'])) {
+        return '';
+    }
+    if (isset($parsed['scheme']) && !in_array(strtolower($parsed['scheme']), ['http', 'https'], true)) {
+        return '';
+    }
+    if (isset($parsed['user']) || isset($parsed['pass'])) {
+        return '';
+    }
+
+    $host = strtolower(rtrim(trim((string) $parsed['host'], '[]'), '.'));
+    $isIpv6 = filter_var($host, FILTER_VALIDATE_IP, FILTER_FLAG_IPV6) !== false;
+    $isIpv4 = filter_var($host, FILTER_VALIDATE_IP, FILTER_FLAG_IPV4) !== false;
+    $isDomain = preg_match('/^(?=.{1,253}$)(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?)(?:\.(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?))*$/D', $host) === 1;
+    if (!$isIpv6 && !$isIpv4 && !$isDomain) {
+        return '';
+    }
+
+    $normalized = $isIpv6 ? '[' . $host . ']' : $host;
+    if (isset($parsed['port'])) {
+        $port = (int) $parsed['port'];
+        if ($port < 1 || $port > 65535) {
+            return '';
+        }
+        $normalized .= ':' . $port;
+    }
+    return strlen($normalized) <= 255 ? $normalized : '';
 }
 
-function getClientIp(): string {
-    return (string) ($_SERVER['HTTP_CF_CONNECTING_IP'] ?? $_SERVER['REMOTE_ADDR'] ?? '');
+function ipMatchesRange(string $ip, string $range): bool {
+    $parts = explode('/', trim($range), 2);
+    $address = inet_pton($parts[0]);
+    $candidate = inet_pton($ip);
+    if ($address === false || $candidate === false || strlen($address) !== strlen($candidate)) {
+        return false;
+    }
+    if (!isset($parts[1])) {
+        return hash_equals($address, $candidate);
+    }
+
+    $bits = filter_var($parts[1], FILTER_VALIDATE_INT);
+    $maxBits = strlen($address) * 8;
+    if ($bits === false || $bits < 0 || $bits > $maxBits) {
+        return false;
+    }
+    $wholeBytes = intdiv($bits, 8);
+    $remainingBits = $bits % 8;
+    if ($wholeBytes > 0 && substr($address, 0, $wholeBytes) !== substr($candidate, 0, $wholeBytes)) {
+        return false;
+    }
+    if ($remainingBits === 0) {
+        return true;
+    }
+    $mask = (0xFF << (8 - $remainingBits)) & 0xFF;
+    return (ord($address[$wholeBytes]) & $mask) === (ord($candidate[$wholeBytes]) & $mask);
 }
 
-function logAction(PDO $pdo, string $key, string $action, string $siteUrl, string $status): void {
+function getClientIp(array $config): string {
+    $remoteAddress = (string) ($_SERVER['REMOTE_ADDR'] ?? '');
+    if (filter_var($remoteAddress, FILTER_VALIDATE_IP) === false) {
+        return '';
+    }
+    $trustedProxies = $config['trusted_proxies'] ?? [];
+    if (!is_array($trustedProxies)) {
+        return $remoteAddress;
+    }
+    foreach ($trustedProxies as $trustedProxy) {
+        if (is_string($trustedProxy) && ipMatchesRange($remoteAddress, $trustedProxy)) {
+            $forwardedAddress = (string) ($_SERVER['HTTP_CF_CONNECTING_IP'] ?? '');
+            if (filter_var($forwardedAddress, FILTER_VALIDATE_IP) !== false) {
+                return $forwardedAddress;
+            }
+            break;
+        }
+    }
+    return $remoteAddress;
+}
+
+function logAction(PDO $pdo, string $key, string $action, string $siteUrl, string $status, string $clientIp): void {
     try {
         $stmt = $pdo->prepare('INSERT INTO license_logs (license_key, action, site_url, ip_address, status) VALUES (:k, :a, :s, :ip, :st)');
         $stmt->execute([
             ':k'  => substr($key, 0, 128),
             ':a'  => substr($action, 0, 32),
             ':s'  => substr($siteUrl, 0, 255),
-            ':ip' => substr(getClientIp(), 0, 45),
+            ':ip' => substr($clientIp, 0, 45),
             ':st' => substr($status, 0, 32),
         ]);
     } catch (Throwable $e) {
@@ -108,9 +192,15 @@ function resolveStatus(array $license): string {
     return 'valid';
 }
 
-$action = (string) ($_REQUEST['edd_action'] ?? '');
-$licenseKey = trim((string) ($_REQUEST['license'] ?? ''));
-$siteUrl = normalizeSiteUrl($_REQUEST['url'] ?? null);
+$action = requestString('edd_action') ?? '';
+$licenseKey = requestString('license') ?? '';
+$siteUrl = normalizeSiteUrl(requestString('url'));
+if ($siteUrl === '') {
+    jsonResponse(['license' => 'invalid', 'error' => 'invalid_site_url'], 400);
+}
+if (strlen($licenseKey) > 128) {
+    jsonResponse(['license' => 'invalid', 'error' => 'invalid_license_key'], 400);
+}
 
 try {
     $pdo = getDb($config['db']);
@@ -118,11 +208,11 @@ try {
     jsonResponse(['license' => 'invalid', 'error' => 'db_connection_error'], 500);
 }
 
-$clientIp = getClientIp();
+$clientIp = getClientIp($config);
 $blk = $pdo->prepare('SELECT id FROM blocked_targets WHERE target = :s OR target = :ip LIMIT 1');
 $blk->execute([':s' => $siteUrl, ':ip' => $clientIp]);
 if ($blk->fetch()) {
-    logAction($pdo, $licenseKey ?: 'blocked', $action ?: 'blocked', $siteUrl, 'blocked');
+    logAction($pdo, $licenseKey ?: 'blocked', $action ?: 'blocked', $siteUrl, 'blocked', $clientIp);
     jsonResponse(['license' => 'invalid', 'error' => 'blocked'], 403);
 }
 
@@ -149,7 +239,7 @@ if ($action === 'get_version') {
             $sha256 = hash_file('sha256', $fp) ?: '';
         }
     }
-    logAction($pdo, $licenseKey ?: 'anonymous', 'get_version', $siteUrl, 'ok');
+    logAction($pdo, $licenseKey ?: 'anonymous', 'get_version', $siteUrl, 'ok', $clientIp);
     jsonResponse([
         'new_version' => $theme['new_version'] ?? '2.5.5',
         'url'         => $theme['url'] ?? '',
@@ -166,7 +256,7 @@ if ($action === 'download_package') {
     }
     $lic = findLicense($pdo, $licenseKey);
     if (!$lic || resolveStatus($lic) !== 'valid') {
-        logAction($pdo, $licenseKey, 'download_package', $siteUrl, 'denied');
+        logAction($pdo, $licenseKey, 'download_package', $siteUrl, 'denied', $clientIp);
         jsonResponse(['error' => 'invalid_license'], 403);
     }
     $packageFile = $config['theme']['package_file'] ?? '';
@@ -174,7 +264,7 @@ if ($action === 'download_package') {
     if ($packageFile === '' || !is_file($filePath)) {
         jsonResponse(['error' => 'package_not_found'], 404);
     }
-    logAction($pdo, $licenseKey, 'download_package', $siteUrl, 'valid');
+    logAction($pdo, $licenseKey, 'download_package', $siteUrl, 'valid', $clientIp);
     header('Content-Type: application/zip');
     header('Content-Disposition: attachment; filename="' . basename($filePath) . '"');
     header('Content-Length: ' . filesize($filePath));
@@ -188,7 +278,7 @@ if ($action === '' || $licenseKey === '') {
 
 $license = findLicense($pdo, $licenseKey);
 if (!$license) {
-    logAction($pdo, $licenseKey, $action, $siteUrl, 'invalid');
+    logAction($pdo, $licenseKey, $action, $siteUrl, 'invalid', $clientIp);
     jsonResponse([
         'license'       => 'invalid',
         'site_count'    => 0,
@@ -202,52 +292,77 @@ $limit = (int) $license['license_limit'];
 $expires = $license['expires_at'] ?: 'lifetime';
 
 if ($action === 'activate_license') {
-    if ($status !== 'valid') {
-        logAction($pdo, $licenseKey, $action, $siteUrl, $status);
-        jsonResponse([
-            'license'       => $status,
-            'expires'       => $expires,
-            'site_count'    => countSites($pdo, $licenseId),
-            'license_limit' => $limit,
-        ]);
-    }
+    try {
+        $pdo->beginTransaction();
+        $lockLicense = $pdo->prepare('SELECT status, license_limit, expires_at FROM licenses WHERE id = :id FOR UPDATE');
+        $lockLicense->execute([':id' => $licenseId]);
+        $lockedLicense = $lockLicense->fetch();
+        if (!$lockedLicense) {
+            $pdo->rollBack();
+            logAction($pdo, $licenseKey, $action, $siteUrl, 'invalid', $clientIp);
+            jsonResponse(['license' => 'invalid', 'site_count' => 0, 'license_limit' => 0]);
+        }
 
-    $currentCount = countSites($pdo, $licenseId);
-    $checkSite = $pdo->prepare('SELECT id FROM license_sites WHERE license_id = :id AND site_url = :url LIMIT 1');
-    $checkSite->execute([':id' => $licenseId, ':url' => $siteUrl]);
-    $alreadyActive = (bool) $checkSite->fetch();
+        $activationStatus = resolveStatus($lockedLicense);
+        $activationLimit = (int) $lockedLicense['license_limit'];
+        $activationExpires = $lockedLicense['expires_at'] ?: 'lifetime';
+        $currentCount = countSites($pdo, $licenseId);
 
-    if (!$alreadyActive) {
-        if ($limit > 0 && $currentCount >= $limit) {
-            logAction($pdo, $licenseKey, $action, $siteUrl, 'no_activations_left');
+        if ($activationStatus !== 'valid') {
+            $pdo->commit();
+            logAction($pdo, $licenseKey, $action, $siteUrl, $activationStatus, $clientIp);
             jsonResponse([
-                'license'       => 'invalid',
-                'error'         => 'no_activations_left',
-                'expires'       => $expires,
+                'license'       => $activationStatus,
+                'expires'       => $activationExpires,
                 'site_count'    => $currentCount,
-                'license_limit' => $limit,
+                'license_limit' => $activationLimit,
             ]);
         }
 
-        $insert = $pdo->prepare('INSERT INTO license_sites (license_id, site_url) VALUES (:id, :url)');
-        $insert->execute([':id' => $licenseId, ':url' => $siteUrl]);
-        $currentCount++;
-    }
+        $checkSite = $pdo->prepare('SELECT id FROM license_sites WHERE license_id = :id AND site_url = :url LIMIT 1');
+        $checkSite->execute([':id' => $licenseId, ':url' => $siteUrl]);
+        $alreadyActive = (bool) $checkSite->fetch();
 
-    logAction($pdo, $licenseKey, $action, $siteUrl, 'valid');
-    jsonResponse([
-        'license'       => 'valid',
-        'expires'       => $expires,
-        'site_count'    => $currentCount,
-        'license_limit' => $limit,
-    ]);
+        if (!$alreadyActive && $activationLimit > 0 && $currentCount >= $activationLimit) {
+            $pdo->commit();
+            logAction($pdo, $licenseKey, $action, $siteUrl, 'no_activations_left', $clientIp);
+            jsonResponse([
+                'license'       => 'invalid',
+                'error'         => 'no_activations_left',
+                'expires'       => $activationExpires,
+                'site_count'    => $currentCount,
+                'license_limit' => $activationLimit,
+            ]);
+        }
+
+        if (!$alreadyActive) {
+            $insert = $pdo->prepare('INSERT INTO license_sites (license_id, site_url) VALUES (:id, :url)');
+            $insert->execute([':id' => $licenseId, ':url' => $siteUrl]);
+            $currentCount++;
+        }
+
+        $pdo->commit();
+        logAction($pdo, $licenseKey, $action, $siteUrl, 'valid', $clientIp);
+        jsonResponse([
+            'license'       => 'valid',
+            'expires'       => $activationExpires,
+            'site_count'    => $currentCount,
+            'license_limit' => $activationLimit,
+        ]);
+    } catch (Throwable $e) {
+        if ($pdo->inTransaction()) {
+            $pdo->rollBack();
+        }
+        error_log('Dooplay Key Server activation failed: ' . $e->getMessage());
+        jsonResponse(['license' => 'invalid', 'error' => 'activation_error'], 500);
+    }
 }
 
 if ($action === 'deactivate_license') {
     $del = $pdo->prepare('DELETE FROM license_sites WHERE license_id = :id AND site_url = :url');
     $del->execute([':id' => $licenseId, ':url' => $siteUrl]);
 
-    logAction($pdo, $licenseKey, $action, $siteUrl, 'deactivated');
+    logAction($pdo, $licenseKey, $action, $siteUrl, 'deactivated', $clientIp);
     jsonResponse([
         'license'       => 'deactivated',
         'expires'       => $expires,
@@ -259,7 +374,7 @@ if ($action === 'deactivate_license') {
 if ($action === 'check_license') {
     $siteCount = countSites($pdo, $licenseId);
     $activationsLeft = $limit === 0 ? 'unlimited' : max(0, $limit - $siteCount);
-    logAction($pdo, $licenseKey, $action, $siteUrl, $status);
+    logAction($pdo, $licenseKey, $action, $siteUrl, $status, $clientIp);
     jsonResponse([
         'license'          => $status,
         'expires'          => $expires,

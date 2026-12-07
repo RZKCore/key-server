@@ -106,6 +106,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 ],
                 'admin_pass_hash' => password_hash($adminPassword, PASSWORD_DEFAULT),
                 'api_token' => bin2hex(random_bytes(32)),
+                'trusted_proxies' => [],
             ], true) . ";\n";
 
             $lockHandle = @fopen($lockFile, 'x');

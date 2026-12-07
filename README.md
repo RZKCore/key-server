@@ -32,6 +32,14 @@ autoindex off;
 
 Não publique uma cópia de produção do `config.php` no repositório. O arquivo está listado no `.gitignore`; `config.example.php` contém apenas valores demonstrativos e não deve ser usado como configuração ativa.
 
+Por padrão, os logs usam `REMOTE_ADDR`. Se o servidor estiver atrás de um proxy confiável, liste os IPs ou CIDRs desse proxy em `trusted_proxies` no `config.php`; só então o endereço `CF-Connecting-IP` será aceito.
+
+## APIs
+
+O endpoint de licença continua aceitando `edd_action`, `license` e `url` para manter compatibilidade com o tema. O domínio é normalizado antes de vincular a ativação; instalações antigas que não enviam `url` continuam usando o identificador legado `default`.
+
+A API administrativa aceita apenas `POST` para `/api_admin.php`, com `Authorization: Bearer <api_token>` e JSON ou formulário de até 16 KB. As ações são `create`, `renew`, `enable` e `disable`. Erros de parâmetro, licença duplicada ou licença inexistente retornam códigos HTTP específicos.
+
 ## Atualização
 
 Antes de atualizar, faça backup do banco, da configuração e da pasta `releases/`. O painel preserva esses dados durante a atualização do Key Server. Confira o changelog e valide o fluxo de licença e download em ambiente de teste antes de atualizar a instalação de produção.

@@ -18,4 +18,6 @@ return [
     ],
     'admin_pass_hash' => 'GENERATE_A_PASSWORD_HASH',
     'api_token' => 'GENERATE_A_RANDOM_TOKEN',
+    // Add only the exact reverse proxy addresses or CIDR ranges you control.
+    'trusted_proxies' => [],
 ];
