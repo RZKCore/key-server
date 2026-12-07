@@ -26,7 +26,7 @@ class Admin extends Controller
         $password = (string) $this->request->getPost('password');
         $user = db_connect()->table('admin_users')->where('username', $username)->get()->getRowArray();
 
-        if (!$user || !password_verify($password, $user['password_hash'])) {
+        if (!$user || (int) ($user['active'] ?? 1) !== 1 || !password_verify($password, $user['password_hash'])) {
             return view('admin/login', ['csrf' => csrf_field(), 'error' => 'Usuário ou senha inválidos.']);
         }
 
@@ -37,7 +37,7 @@ class Admin extends Controller
 
     public function index(): string|\CodeIgniter\HTTP\RedirectResponse
     {
-        if (!session()->get('admin_id')) {
+        if (! $this->isAdminAuthenticated()) {
             return redirect()->to(site_url('admin/login'));
         }
 
@@ -60,7 +60,7 @@ class Admin extends Controller
 
     public function licenses(): string|\CodeIgniter\HTTP\RedirectResponse
     {
-        if (! session()->get('admin_id')) {
+        if (! $this->isAdminAuthenticated()) {
             return redirect()->to(site_url('admin/login'));
         }
 
@@ -139,7 +139,7 @@ class Admin extends Controller
 
     public function activations(): string|\CodeIgniter\HTTP\RedirectResponse
     {
-        if (! session()->get('admin_id')) {
+        if (! $this->isAdminAuthenticated()) {
             return redirect()->to(site_url('admin/login'));
         }
 
@@ -207,7 +207,7 @@ class Admin extends Controller
 
     public function removeActivation(int $id): \CodeIgniter\HTTP\RedirectResponse
     {
-        if (! session()->get('admin_id')) {
+        if (! $this->isAdminAuthenticated()) {
             return redirect()->to(site_url('admin/login'));
         }
 
@@ -242,7 +242,7 @@ class Admin extends Controller
 
     public function logs(): string|\CodeIgniter\HTTP\RedirectResponse
     {
-        if (! session()->get('admin_id')) {
+        if (! $this->isAdminAuthenticated()) {
             return redirect()->to(site_url('admin/login'));
         }
 
@@ -289,7 +289,7 @@ class Admin extends Controller
 
     public function exportLogs(): \CodeIgniter\HTTP\ResponseInterface|\CodeIgniter\HTTP\RedirectResponse
     {
-        if (! session()->get('admin_id')) {
+        if (! $this->isAdminAuthenticated()) {
             return redirect()->to(site_url('admin/login'));
         }
 
@@ -341,7 +341,7 @@ class Admin extends Controller
 
     public function blockedTargets(): string|\CodeIgniter\HTTP\RedirectResponse
     {
-        if (! session()->get('admin_id')) {
+        if (! $this->isAdminAuthenticated()) {
             return redirect()->to(site_url('admin/login'));
         }
 
@@ -386,7 +386,7 @@ class Admin extends Controller
 
     public function createBlockedTarget(): \CodeIgniter\HTTP\RedirectResponse
     {
-        if (! session()->get('admin_id')) {
+        if (! $this->isAdminAuthenticated()) {
             return redirect()->to(site_url('admin/login'));
         }
 
@@ -410,7 +410,7 @@ class Admin extends Controller
 
     public function removeBlockedTarget(int $id): \CodeIgniter\HTTP\RedirectResponse
     {
-        if (! session()->get('admin_id')) {
+        if (! $this->isAdminAuthenticated()) {
             return redirect()->to(site_url('admin/login'));
         }
 
@@ -452,7 +452,7 @@ class Admin extends Controller
 
     public function integrations(): string|\CodeIgniter\HTTP\RedirectResponse
     {
-        if (! session()->get('admin_id')) {
+        if (! $this->isAdminAuthenticated()) {
             return redirect()->to(site_url('admin/login'));
         }
 
@@ -470,7 +470,7 @@ class Admin extends Controller
 
     public function revealApiToken(): \CodeIgniter\HTTP\ResponseInterface|\CodeIgniter\HTTP\RedirectResponse
     {
-        if (! session()->get('admin_id')) {
+        if (! $this->isAdminAuthenticated()) {
             return redirect()->to(site_url('admin/login'));
         }
 
@@ -480,7 +480,7 @@ class Admin extends Controller
 
     public function rotateApiToken(): \CodeIgniter\HTTP\RedirectResponse
     {
-        if (! session()->get('admin_id')) {
+        if (! $this->isAdminAuthenticated()) {
             return redirect()->to(site_url('admin/login'));
         }
 
@@ -507,9 +507,97 @@ class Admin extends Controller
         return redirect()->to(site_url('admin/integrations'));
     }
 
+    public function settings(): string|\CodeIgniter\HTTP\RedirectResponse
+    {
+        if (! $this->isAdminAuthenticated()) {
+            return redirect()->to(site_url('admin/login'));
+        }
+
+        $db = db_connect();
+        return view('admin/settings', [
+            'username' => session()->get('admin_username'),
+            'admins' => $db->table('admin_users')->orderBy('username', 'ASC')->get()->getResultArray(),
+            'environment' => [
+                'php' => PHP_VERSION,
+                'codeigniter' => \CodeIgniter\CodeIgniter::CI_VERSION,
+                'database' => $db->DBDriver,
+                'https' => $this->request->isSecure(),
+                'writable' => is_writable(WRITEPATH),
+                'version' => trim((string) @file_get_contents(ROOTPATH . 'VERSION')) ?: 'desconhecida',
+            ],
+            'csrf' => csrf_field(),
+            'version' => trim((string) @file_get_contents(ROOTPATH . 'VERSION')) ?: 'desconhecida',
+        ]);
+    }
+
+    public function createAdmin(): \CodeIgniter\HTTP\RedirectResponse
+    {
+        if (! $this->isAdminAuthenticated()) {
+            return redirect()->to(site_url('admin/login'));
+        }
+
+        $username = trim((string) $this->request->getPost('username'));
+        $password = (string) $this->request->getPost('password');
+        if (! preg_match('/^[A-Za-z0-9_.-]{3,40}$/D', $username) || strlen($password) < 12) {
+            session()->setFlashdata('admin_error', 'Use um usuário de 3 a 40 caracteres e uma senha com pelo menos 12 caracteres.');
+            return redirect()->to(site_url('admin/settings'));
+        }
+
+        try {
+            db_connect()->table('admin_users')->insert([
+                'username' => $username,
+                'password_hash' => password_hash($password, PASSWORD_DEFAULT),
+                'active' => 1,
+            ]);
+            session()->setFlashdata('admin_message', 'Administrador criado.');
+        } catch (\Throwable) {
+            session()->setFlashdata('admin_error', 'Este usuário já existe ou não pôde ser criado.');
+        }
+
+        return redirect()->to(site_url('admin/settings'));
+    }
+
+    public function updateAdmin(int $id): \CodeIgniter\HTTP\RedirectResponse
+    {
+        if (! $this->isAdminAuthenticated()) {
+            return redirect()->to(site_url('admin/login'));
+        }
+
+        $db = db_connect();
+        $admin = $db->table('admin_users')->where('id', $id)->get()->getRowArray();
+        if (! $admin) {
+            session()->setFlashdata('admin_error', 'Administrador não encontrado.');
+            return redirect()->to(site_url('admin/settings'));
+        }
+
+        $action = (string) $this->request->getPost('action');
+        if ($action === 'password') {
+            $password = (string) $this->request->getPost('password');
+            if (strlen($password) < 12) {
+                session()->setFlashdata('admin_error', 'A senha precisa ter pelo menos 12 caracteres.');
+            } else {
+                $db->table('admin_users')->where('id', $id)->update(['password_hash' => password_hash($password, PASSWORD_DEFAULT)]);
+                session()->setFlashdata('admin_message', 'Senha atualizada.');
+            }
+        } elseif ($action === 'toggle') {
+            $active = (int) ($admin['active'] ?? 1) === 1;
+            $activeAdmins = $db->table('admin_users')->where('active', 1)->countAllResults();
+            if ($active && ((int) $id === (int) session()->get('admin_id') || $activeAdmins <= 1)) {
+                session()->setFlashdata('admin_error', 'Não é possível desativar sua própria conta nem o último administrador ativo.');
+            } else {
+                $db->table('admin_users')->where('id', $id)->update(['active' => $active ? 0 : 1]);
+                session()->setFlashdata('admin_message', $active ? 'Administrador desativado.' : 'Administrador reativado.');
+            }
+        } else {
+            session()->setFlashdata('admin_error', 'Ação inválida.');
+        }
+
+        return redirect()->to(site_url('admin/settings'));
+    }
+
     public function theme(): string|\CodeIgniter\HTTP\RedirectResponse
     {
-        if (! session()->get('admin_id')) {
+        if (! $this->isAdminAuthenticated()) {
             return redirect()->to(site_url('admin/login'));
         }
 
@@ -535,7 +623,7 @@ class Admin extends Controller
 
     public function saveTheme(): \CodeIgniter\HTTP\RedirectResponse
     {
-        if (! session()->get('admin_id')) {
+        if (! $this->isAdminAuthenticated()) {
             return redirect()->to(site_url('admin/login'));
         }
 
@@ -632,7 +720,7 @@ class Admin extends Controller
 
     public function licenseDetail(int $id): string|\CodeIgniter\HTTP\RedirectResponse
     {
-        if (! session()->get('admin_id')) {
+        if (! $this->isAdminAuthenticated()) {
             return redirect()->to(site_url('admin/login'));
         }
 
@@ -664,7 +752,7 @@ class Admin extends Controller
 
     public function updateLicense(int $id): \CodeIgniter\HTTP\RedirectResponse
     {
-        if (! session()->get('admin_id')) {
+        if (! $this->isAdminAuthenticated()) {
             return redirect()->to(site_url('admin/login'));
         }
 
@@ -695,7 +783,7 @@ class Admin extends Controller
 
     public function renewLicense(int $id): \CodeIgniter\HTTP\RedirectResponse
     {
-        if (! session()->get('admin_id')) {
+        if (! $this->isAdminAuthenticated()) {
             return redirect()->to(site_url('admin/login'));
         }
 
@@ -724,7 +812,7 @@ class Admin extends Controller
 
     public function exportLicenses(): \CodeIgniter\HTTP\ResponseInterface|\CodeIgniter\HTTP\RedirectResponse
     {
-        if (! session()->get('admin_id')) {
+        if (! $this->isAdminAuthenticated()) {
             return redirect()->to(site_url('admin/login'));
         }
 
@@ -801,7 +889,7 @@ class Admin extends Controller
 
     public function applyUpdate(): \CodeIgniter\HTTP\RedirectResponse
     {
-        if (!session()->get('admin_id')) return redirect()->to(site_url('admin/login'));
+        if (! $this->isAdminAuthenticated()) return redirect()->to(site_url('admin/login'));
 
         $upload = $this->request->getFile('package');
         if ($upload === null) {
@@ -826,7 +914,7 @@ class Admin extends Controller
 
     public function updates(): string|\CodeIgniter\HTTP\RedirectResponse
     {
-        if (! session()->get('admin_id')) {
+        if (! $this->isAdminAuthenticated()) {
             return redirect()->to(site_url('admin/login'));
         }
 
@@ -857,7 +945,7 @@ class Admin extends Controller
 
     public function updateFromGitHub(): \CodeIgniter\HTTP\RedirectResponse
     {
-        if (! session()->get('admin_id')) {
+        if (! $this->isAdminAuthenticated()) {
             return redirect()->to(site_url('admin/login'));
         }
 
@@ -897,7 +985,7 @@ class Admin extends Controller
 
     public function createLicense(): \CodeIgniter\HTTP\RedirectResponse
     {
-        if (!session()->get('admin_id')) return redirect()->to(site_url('admin/login'));
+        if (! $this->isAdminAuthenticated()) return redirect()->to(site_url('admin/login'));
 
         $key = trim((string) $this->request->getPost('license_key'));
         $limit = filter_var($this->request->getPost('license_limit'), FILTER_VALIDATE_INT);
@@ -927,7 +1015,7 @@ class Admin extends Controller
 
     public function setLicenseStatus(int $id): \CodeIgniter\HTTP\RedirectResponse
     {
-        if (!session()->get('admin_id')) return redirect()->to(site_url('admin/login'));
+        if (! $this->isAdminAuthenticated()) return redirect()->to(site_url('admin/login'));
         $status = (string) $this->request->getPost('status');
         if (!in_array($status, ['valid', 'disabled'], true)) {
             session()->setFlashdata('admin_error', 'Estado de licença inválido.');
@@ -938,6 +1026,21 @@ class Admin extends Controller
         return redirect()->to($this->request->getPost('return_to') === 'detail' ? site_url('admin/licenses/' . $id) : site_url('admin/licenses'));
     }
 
+    private function isAdminAuthenticated(): bool
+    {
+        $id = (int) session()->get('admin_id');
+        if ($id <= 0) {
+            return false;
+        }
+
+        $admin = db_connect()->table('admin_users')->select('active')->where('id', $id)->get()->getRowArray();
+        if (! $admin || (int) ($admin['active'] ?? 1) !== 1) {
+            session()->destroy();
+            return false;
+        }
+
+        return true;
+    }
     public function logout(): \CodeIgniter\HTTP\RedirectResponse
     {
         session()->destroy();

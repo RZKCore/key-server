@@ -25,7 +25,8 @@ $statusLabels = ['valid' => 'Válida', 'disabled' => 'Desativada', 'inactive' =>
     <a href="<?= site_url('admin/theme') ?>"><span class="nav-icon">◈</span>Versões Dooplay</a>
     <a href="<?= site_url('admin/updates') ?>"><span class="nav-icon">↻</span>Atualizações</a>
     <a href="<?= site_url('admin/integrations') ?>"><span class="nav-icon">⌘</span>API e integrações</a>
-  </nav>
+  <a href="<?= site_url('admin/settings') ?>"><span class="nav-icon">⚙</span>Configurações</a>
+</nav>
   <div class="sidebar-bottom"><strong>Key Server</strong>Gerencie licenças e versões do seu servidor.</div>
 </aside>
 <main class="main" id="inicio">
