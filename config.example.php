@@ -1,7 +1,7 @@
 <?php
 declare(strict_types=1);
 
-// Copy this file to config.php and fill in production values.
+// Reference only. Use install.php to generate config.php with secure secrets.
 return [
     'db' => [
         'host'    => '127.0.0.1',
@@ -16,4 +16,6 @@ return [
         'url'         => 'https://example.com/dooplay',
         'package'     => '',
     ],
+    'admin_pass_hash' => 'GENERATE_A_PASSWORD_HASH',
+    'api_token' => 'GENERATE_A_RANDOM_TOKEN',
 ];

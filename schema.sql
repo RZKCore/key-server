@@ -34,7 +34,3 @@ CREATE TABLE IF NOT EXISTS `license_logs` (
     INDEX `idx_logs_created` (`created_at`),
     INDEX `idx_logs_key` (`license_key`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
-
--- Exemplo de key inicial (vitalicia, ate 5 sites)
-INSERT INTO `licenses` (`license_key`, `status`, `license_limit`, `expires_at`)
-VALUES ('DOOPLAY-TEST-0001-0001', 'valid', 5, NULL);

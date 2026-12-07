@@ -1,6 +1,16 @@
 <?php
 declare(strict_types=1);
 
+$isHttps = !empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off';
+ini_set('session.use_strict_mode', '1');
+ini_set('session.use_only_cookies', '1');
+session_set_cookie_params([
+    'lifetime' => 0,
+    'path' => '/',
+    'secure' => $isHttps,
+    'httponly' => true,
+    'samesite' => 'Lax',
+]);
 session_start();
 
 $configFile = __DIR__ . '/config.php';
@@ -13,15 +23,118 @@ $config = require $configFile;
 
 function saveConfig(string $path, array $cfg): void {
     $content = "<?php\ndeclare(strict_types=1);\n\nreturn " . var_export($cfg, true) . ";\n";
-    file_put_contents($path, $content);
+    $written = file_put_contents($path, $content, LOCK_EX);
+    if ($written !== strlen($content)) {
+        throw new RuntimeException('Não foi possível salvar a configuração do servidor.');
+    }
+    if (DIRECTORY_SEPARATOR !== '\\') {
+        @chmod($path, 0600);
+    }
 }
 
 function verifyAdminPassword(string $input, array $cfg): bool {
     if (!empty($cfg['admin_pass_hash'])) {
         return password_verify($input, (string) $cfg['admin_pass_hash']);
     }
+    // Keep existing installations working until their administrator changes
+    // the legacy password in the security settings.
     $plain = (string) ($cfg['admin_pass'] ?? 'admin123');
     return hash_equals($plain, $input);
+}
+
+function updateKeyServerFromZip(ZipArchive $zip, string $destination): int {
+    $root = realpath($destination);
+    if ($root === false || $zip->numFiles > 500) {
+        throw new RuntimeException('Invalid update package.');
+    }
+
+    $entries = [];
+    $totalSize = 0;
+    $protected = ['config.php', 'install.lock'];
+    for ($i = 0; $i < $zip->numFiles; $i++) {
+        $rawName = $zip->getNameIndex($i);
+        if ($rawName === false) {
+            throw new RuntimeException('Invalid archive entry.');
+        }
+        $name = str_replace('\\', '/', $rawName);
+        $isDirectory = str_ends_with($name, '/');
+        if (str_starts_with($name, 'key-server/')) {
+            $name = substr($name, strlen('key-server/'));
+        }
+        if ($name === '' && $isDirectory) {
+            continue;
+        }
+        if ($name === '' || str_contains($name, "\0") || str_starts_with($name, '/') || preg_match('~(^|/)\.{1,2}(/|$)|^[A-Za-z]:|:~', $name)) {
+            throw new RuntimeException('Unsafe archive path.');
+        }
+
+        $segments = explode('/', rtrim($name, '/'));
+        if (in_array('.git', array_map('strtolower', $segments), true)) {
+            throw new RuntimeException('Git metadata is not allowed in update packages.');
+        }
+        if ($isDirectory) {
+            continue;
+        }
+
+        $normalizedName = strtolower($name);
+        if (in_array($normalizedName, $protected, true) || str_starts_with($normalizedName, 'releases/')) {
+            continue;
+        }
+
+        $opsys = 0;
+        $attributes = 0;
+        if ($zip->getExternalAttributesIndex($i, $opsys, $attributes) && $opsys === ZipArchive::OPSYS_UNIX) {
+            $fileType = ($attributes >> 16) & 0170000;
+            if ($fileType === 0120000) {
+                throw new RuntimeException('Symbolic links are not allowed in update packages.');
+            }
+        }
+
+        $stat = $zip->statIndex($i);
+        $size = is_array($stat) ? (int) ($stat['size'] ?? -1) : -1;
+        if ($size < 0 || $size > 16777216 || ($totalSize + $size) > 134217728) {
+            throw new RuntimeException('Update package exceeds size limits.');
+        }
+        $totalSize += $size;
+        $entries[] = ['index' => $i, 'name' => $name];
+    }
+
+    $rootPrefix = rtrim(str_replace('\\', '/', $root), '/') . '/';
+    $updated = 0;
+    foreach ($entries as $entry) {
+        $target = $root . DIRECTORY_SEPARATOR . str_replace('/', DIRECTORY_SEPARATOR, $entry['name']);
+        $targetDir = dirname($target);
+        if (!is_dir($targetDir) && !mkdir($targetDir, 0755, true) && !is_dir($targetDir)) {
+            throw new RuntimeException('Could not create update directory.');
+        }
+        $realDir = realpath($targetDir);
+        $realDirNormalized = $realDir === false ? '' : rtrim(str_replace('\\', '/', $realDir), '/') . '/';
+        $insideRoot = DIRECTORY_SEPARATOR === '\\'
+            ? strncasecmp($realDirNormalized, $rootPrefix, strlen($rootPrefix)) === 0
+            : strncmp($realDirNormalized, $rootPrefix, strlen($rootPrefix)) === 0;
+        if (!$insideRoot || is_link($target)) {
+            throw new RuntimeException('Update path escapes the server directory.');
+        }
+
+        $content = $zip->getFromIndex($entry['index']);
+        if ($content === false) {
+            throw new RuntimeException('Could not read update file.');
+        }
+        $temporaryFile = tempnam($realDir, '.key-server-update-');
+        if ($temporaryFile === false) {
+            throw new RuntimeException('Could not create temporary update file.');
+        }
+        $written = file_put_contents($temporaryFile, $content, LOCK_EX);
+        if ($written !== strlen($content) || !rename($temporaryFile, $target)) {
+            @unlink($temporaryFile);
+            throw new RuntimeException('Could not install update file.');
+        }
+        if (DIRECTORY_SEPARATOR !== '\\') {
+            @chmod($target, 0644);
+        }
+        $updated++;
+    }
+    return $updated;
 }
 
 if (empty($_SESSION['csrf_token'])) {
@@ -29,7 +142,21 @@ if (empty($_SESSION['csrf_token'])) {
 }
 $csrfToken = $_SESSION['csrf_token'];
 
-if (isset($_GET['logout'])) {
+if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['logout'])) {
+    if (!hash_equals($csrfToken, (string) ($_POST['csrf_token'] ?? ''))) {
+        http_response_code(403);
+        exit('CSRF token inválido.');
+    }
+    $_SESSION = [];
+    $cookie = session_get_cookie_params();
+    setcookie(session_name(), '', [
+        'expires' => time() - 42000,
+        'path' => $cookie['path'],
+        'domain' => $cookie['domain'],
+        'secure' => $cookie['secure'],
+        'httponly' => $cookie['httponly'],
+        'samesite' => $cookie['samesite'] ?? 'Lax',
+    ]);
     session_destroy();
     header('Location: admin.php');
     exit;
@@ -40,14 +167,19 @@ $attempts = (int) ($_SESSION['login_attempts'] ?? 0);
 $lockedUntil = (int) ($_SESSION['login_locked_until'] ?? 0);
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['login_pass'])) {
-    if ($lockedUntil > time()) {
+    if (!hash_equals($csrfToken, (string) ($_POST['csrf_token'] ?? ''))) {
+        $loginError = 'Sessão expirada. Atualize a página e tente novamente.';
+    } elseif ($lockedUntil > time()) {
         $wait = $lockedUntil - time();
         $loginError = "Muitas tentativas. Aguarde {$wait}s.";
     } elseif (verifyAdminPassword((string) $_POST['login_pass'], $config)) {
+        session_regenerate_id(true);
+        $_SESSION['csrf_token'] = bin2hex(random_bytes(32));
         $_SESSION['doo_admin'] = true;
+        $_SESSION['force_password_change'] = empty($config['admin_pass_hash']);
         $_SESSION['login_attempts'] = 0;
         $_SESSION['login_locked_until'] = 0;
-        header('Location: admin.php');
+        header('Location: ' . (!empty($_SESSION['force_password_change']) ? 'admin.php?tab=security' : 'admin.php'));
         exit;
     } else {
         $attempts++;
@@ -82,6 +214,7 @@ if (empty($_SESSION['doo_admin'])): ?>
         <h1>Painel de Keys</h1>
         <?php if ($loginError): ?><div class="err"><?= htmlspecialchars($loginError, ENT_QUOTES, 'UTF-8') ?></div><?php endif; ?>
         <form method="post">
+            <input type="hidden" name="csrf_token" value="<?= htmlspecialchars($csrfToken, ENT_QUOTES, 'UTF-8') ?>">
             <input type="password" name="login_pass" placeholder="Senha do painel" required>
             <button type="submit">Entrar</button>
         </form>
@@ -113,7 +246,7 @@ try {
     die('<pre style="color:#f87171;background:#0f172a;padding:20px;">Erro no banco: ' . htmlspecialchars($e->getMessage(), ENT_QUOTES, 'UTF-8') . '</pre>');
 }
 
-if (isset($_GET['export']) && $_GET['export'] === 'csv') {
+if (empty($_SESSION['force_password_change']) && isset($_GET['export']) && $_GET['export'] === 'csv') {
     header('Content-Type: text/csv; charset=utf-8');
     header('Content-Disposition: attachment; filename="dooplay-keys-' . date('Y-m-d') . '.csv"');
     $out = fopen('php://output', 'w');
@@ -131,6 +264,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         die('CSRF token inválido.');
     }
     $act = $_POST['action'] ?? '';
+    if (!empty($_SESSION['force_password_change']) && $act !== 'save_security') {
+        $_SESSION['flash'] = 'Defina uma nova senha do painel antes de continuar.';
+        header('Location: admin.php?tab=security');
+        exit;
+    }
     if ($act === 'create') {
         $key = trim($_POST['license_key'] ?? '');
         if ($key === '') {
@@ -223,41 +361,45 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         saveConfig($configFile, $config);
     } elseif ($act === 'save_security') {
         $newPass = trim((string) ($_POST['new_pass'] ?? ''));
-        if ($newPass !== '') {
-            $config['admin_pass_hash'] = password_hash($newPass, PASSWORD_DEFAULT);
-            unset($config['admin_pass']);
+        $newPassConfirm = (string) ($_POST['new_pass_confirm'] ?? '');
+        if (!empty($_SESSION['force_password_change']) && $newPass === '') {
+            $flash = 'Defina uma nova senha para continuar. Nenhuma alteração foi salva.';
+        } elseif ($newPass !== '' && strlen($newPass) < 12) {
+            $flash = 'A senha do painel deve ter pelo menos 12 caracteres. Nenhuma alteração foi salva.';
+        } elseif ($newPass !== '' && !hash_equals($newPass, $newPassConfirm)) {
+            $flash = 'As senhas do painel não conferem. Nenhuma alteração foi salva.';
+        } else {
+            if ($newPass !== '') {
+                $config['admin_pass_hash'] = password_hash($newPass, PASSWORD_DEFAULT);
+                unset($config['admin_pass']);
+            }
+            if (empty($config['api_token'])) {
+                $config['api_token'] = bin2hex(random_bytes(32));
+            }
+            if (!empty($_POST['regen_token'])) {
+                $config['api_token'] = bin2hex(random_bytes(32));
+            }
+            saveConfig($configFile, $config);
+            if ($newPass !== '') {
+                unset($_SESSION['force_password_change']);
+            }
+            $flash = 'Segurança atualizada.';
         }
-        if (!empty($_POST['regen_token'])) {
-            $config['api_token'] = bin2hex(random_bytes(24));
-        }
-        saveConfig($configFile, $config);
-        $flash = 'Segurança atualizada.';
     } elseif ($act === 'update_server') {
         if (!class_exists('ZipArchive')) {
             $flash = 'Extensão ZipArchive não habilitada no PHP.';
         } elseif (!empty($_FILES['server_zip']['tmp_name']) && is_uploaded_file($_FILES['server_zip']['tmp_name'])) {
             $zip = new ZipArchive();
             if ($zip->open($_FILES['server_zip']['tmp_name']) === true) {
-                $protected = ['config.php', 'install.lock'];
-                $updated = 0;
-                for ($i = 0; $i < $zip->numFiles; $i++) {
-                    $name = $zip->getNameIndex($i);
-                    $clean = preg_replace('#^key-server/#', '', str_replace('\\', '/', $name));
-                    if ($clean === '' || str_ends_with($clean, '/') || in_array($clean, $protected, true) || str_starts_with($clean, 'releases/') || str_contains($clean, '..')) {
-                        continue;
-                    }
-                    $target = __DIR__ . '/' . $clean;
-                    $targetDir = dirname($target);
-                    if (!is_dir($targetDir)) {
-                        mkdir($targetDir, 0755, true);
-                    }
-                    $content = $zip->getFromIndex($i);
-                    if ($content !== false && file_put_contents($target, $content) !== false) {
-                        $updated++;
-                    }
+                try {
+                    $updated = updateKeyServerFromZip($zip, __DIR__);
+                    $flash = "Servidor atualizado ({$updated} arquivos). Configuração e pacotes publicados foram preservados.";
+                } catch (Throwable $e) {
+                    error_log('Dooplay Key Server update failed: ' . $e->getMessage());
+                    $flash = 'Pacote de atualização inválido ou não foi possível aplicá-lo.';
+                } finally {
+                    $zip->close();
                 }
-                $zip->close();
-                $flash = "Servidor atualizado ({$updated} arquivos). config.php e releases/ foram preservados.";
             } else {
                 $flash = 'Não foi possível abrir o arquivo .zip.';
             }
@@ -275,7 +417,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
 $flash = $_SESSION['flash'] ?? '';
 unset($_SESSION['flash']);
-$tab = $_GET['tab'] ?? 'keys';
+$tab = !empty($_SESSION['force_password_change']) ? 'security' : ($_GET['tab'] ?? 'keys');
 $search = trim((string) ($_GET['q'] ?? ''));
 
 $stats = $pdo->query("
@@ -356,7 +498,10 @@ if ($tab === 'logs') {
 <div class="wrap">
     <div class="top">
         <h1>Dooplay Key Server</h1>
-        <a href="?logout=1" style="color:#94a3b8;text-decoration:none;">Sair</a>
+        <form method="post" style="display:inline;margin:0;">
+            <input type="hidden" name="csrf_token" value="<?= htmlspecialchars($csrfToken, ENT_QUOTES, 'UTF-8') ?>">
+            <button type="submit" name="logout" value="1" style="background:none;border:0;color:#94a3b8;padding:0;cursor:pointer;">Sair</button>
+        </form>
     </div>
 
     <div class="nav">
@@ -369,6 +514,9 @@ if ($tab === 'logs') {
     </div>
 
     <?php if ($flash): ?><div class="flash"><?= htmlspecialchars($flash, ENT_QUOTES, 'UTF-8') ?></div><?php endif; ?>
+    <?php if (empty($config['admin_pass_hash'])): ?>
+        <div class="flash">Este painel ainda usa a senha de instalação antiga. Defina uma nova senha com pelo menos 12 caracteres na aba Segurança &amp; API.</div>
+    <?php endif; ?>
 
     <div class="stats">
         <div class="stat"><small>Total de Keys</small><strong><?= (int) $stats['total'] ?></strong></div>
@@ -635,8 +783,10 @@ if ($tab === 'logs') {
                 <input type="hidden" name="csrf_token" value="<?= $csrfToken ?>">
                 <input type="hidden" name="action" value="save_security">
                 <input type="hidden" name="tab" value="security">
-                <label>Nova Senha do Painel (deixe vazio para manter)</label>
-                <input type="password" name="new_pass" style="margin-bottom:14px;">
+                <label>Nova senha do painel (mínimo 12 caracteres; vazio mantém a atual)</label>
+                <input type="password" name="new_pass" minlength="12" autocomplete="new-password" style="margin-bottom:14px;">
+                <label>Confirme a nova senha</label>
+                <input type="password" name="new_pass_confirm" minlength="12" autocomplete="new-password" style="margin-bottom:14px;">
                 <label>API Token (para <code>api_admin.php</code>)</label>
                 <input type="text" readonly value="<?= htmlspecialchars($config['api_token'] ?? 'Não gerado ainda', ENT_QUOTES, 'UTF-8') ?>" style="margin-bottom:10px;">
                 <label style="display:flex;align-items:center;gap:8px;margin-bottom:14px;">

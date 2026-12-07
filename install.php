@@ -4,31 +4,59 @@ declare(strict_types=1);
 $lockFile = __DIR__ . '/install.lock';
 $configFile = __DIR__ . '/config.php';
 
-if (file_exists($lockFile)) {
+if (file_exists($lockFile) || file_exists($configFile)) {
     http_response_code(403);
-    die('<!DOCTYPE html><html lang="pt-BR"><head><meta charset="utf-8"><title>Instalador Bloqueado</title></head><body style="font-family:sans-serif;background:#0f172a;color:#e2e8f0;display:flex;align-items:center;justify-content:center;height:100vh;margin:0;"><div style="background:#1e293b;padding:32px;border-radius:12px;max-width:460px;text-align:center;"><h2>Instalador já concluído</h2><p>O arquivo <code>install.lock</code> existe. Remova <code>install.php</code> do servidor por segurança.</p></div></body></html>');
+    die('<!DOCTYPE html><html lang="pt-BR"><head><meta charset="utf-8"><title>Instalador Bloqueado</title></head><body style="font-family:sans-serif;background:#0f172a;color:#e2e8f0;display:flex;align-items:center;justify-content:center;height:100vh;margin:0;"><div style="background:#1e293b;padding:32px;border-radius:12px;max-width:460px;text-align:center;"><h2>Instalador bloqueado</h2><p>Já existe uma configuração ou trava de instalação. Remova <code>install.php</code> do servidor por segurança.</p></div></body></html>');
 }
 
 $error = '';
 $success = '';
 $scheme = (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off') ? 'https' : 'http';
 $defaultThemeUrl = $scheme . '://' . ($_SERVER['HTTP_HOST'] ?? 'localhost');
+ini_set('session.use_strict_mode', '1');
+ini_set('session.use_only_cookies', '1');
+session_set_cookie_params([
+    'lifetime' => 0,
+    'path' => '/',
+    'secure' => $scheme === 'https',
+    'httponly' => true,
+    'samesite' => 'Lax',
+]);
+session_start();
+if (empty($_SESSION['install_csrf'])) {
+    $_SESSION['install_csrf'] = bin2hex(random_bytes(32));
+}
+$installCsrfToken = $_SESSION['install_csrf'];
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+    if (!hash_equals($installCsrfToken, (string) ($_POST['csrf_token'] ?? ''))) {
+        http_response_code(403);
+        exit('Sessão expirada. Atualize a página e tente novamente.');
+    }
     $host = trim($_POST['db_host'] ?? 'localhost');
     $port = (int) ($_POST['db_port'] ?? 3306);
     $name = trim($_POST['db_name'] ?? 'dooplay_keys');
     $user = trim($_POST['db_user'] ?? '');
     $pass = (string) ($_POST['db_pass'] ?? '');
-    $initialKey = trim($_POST['initial_key'] ?? 'DOOPLAY-TEST-0001-0001');
+    $initialKey = trim($_POST['initial_key'] ?? '');
     $themeVersion = trim($_POST['theme_version'] ?? '2.5.5');
     $themeUrl = trim($_POST['theme_url'] ?? 'https://seusite.com/dooplay');
+    $adminPassword = (string) ($_POST['admin_password'] ?? '');
+    $adminPasswordConfirm = (string) ($_POST['admin_password_confirm'] ?? '');
 
-    if ($host === '' || $name === '' || $user === '') {
-        $error = 'Preencha host, nome do banco e usuário.';
+    if ($host === '' || $name === '' || $user === '' || !preg_match('/^[A-Za-z0-9_]+$/', $name) || str_contains($host, ';')) {
+        $error = 'Preencha os dados do banco com valores válidos.';
+    } elseif ($port < 1 || $port > 65535) {
+        $error = 'Informe uma porta válida para o banco.';
+    } elseif (strlen($adminPassword) < 12) {
+        $error = 'A senha do painel deve ter pelo menos 12 caracteres.';
+    } elseif (!hash_equals($adminPassword, $adminPasswordConfirm)) {
+        $error = 'As senhas do painel não conferem.';
+    } elseif (filter_var($themeUrl, FILTER_VALIDATE_URL) === false || !in_array(strtolower((string) parse_url($themeUrl, PHP_URL_SCHEME)), ['http', 'https'], true)) {
+        $error = 'Informe uma URL válida para o tema.';
     } else {
         try {
-            $safeDb = str_replace('`', '', $name);
+            $safeDb = $name;
             $dsn = sprintf('mysql:host=%s;port=%d;dbname=%s;charset=utf8mb4', $host, $port, $safeDb);
             $pdo = new PDO($dsn, $user, $pass, [
                 PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION,
@@ -76,16 +104,35 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                     'url'         => $themeUrl,
                     'package'     => '',
                 ],
+                'admin_pass_hash' => password_hash($adminPassword, PASSWORD_DEFAULT),
+                'api_token' => bin2hex(random_bytes(32)),
             ], true) . ";\n";
 
-            if (file_put_contents($configFile, $configContent) === false) {
-                throw new RuntimeException('Não foi possível gravar config.php. Verifique as permissões da pasta.');
+            $lockHandle = @fopen($lockFile, 'x');
+            if ($lockHandle === false) {
+                throw new RuntimeException('Could not create installation lock.');
             }
-
-            file_put_contents($lockFile, date('c'));
+            $lockContents = date('c');
+            $lockWritten = fwrite($lockHandle, $lockContents);
+            fclose($lockHandle);
+            if ($lockWritten !== strlen($lockContents)) {
+                @unlink($lockFile);
+                throw new RuntimeException('Could not write installation lock.');
+            }
+            $written = file_put_contents($configFile, $configContent, LOCK_EX);
+            if ($written !== strlen($configContent)) {
+                @unlink($configFile);
+                @unlink($lockFile);
+                throw new RuntimeException('Could not write configuration file.');
+            }
+            if (DIRECTORY_SEPARATOR !== '\\') {
+                @chmod($configFile, 0600);
+                @chmod($lockFile, 0600);
+            }
             $success = 'Instalação concluída com sucesso! Agora apague o arquivo install.php do servidor.';
         } catch (Throwable $e) {
-            $error = 'Erro na instalação: ' . $e->getMessage();
+            error_log('Dooplay Key Server installer failed: ' . $e->getMessage());
+            $error = 'Não foi possível concluir a instalação. Confira os dados do banco e o log privado do servidor.';
         }
     }
 }
@@ -125,6 +172,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             <div class="alert success"><?= htmlspecialchars($success, ENT_QUOTES, 'UTF-8') ?></div>
         <?php else: ?>
             <form method="post">
+                <input type="hidden" name="csrf_token" value="<?= htmlspecialchars($installCsrfToken, ENT_QUOTES, 'UTF-8') ?>">
                 <div class="row">
                     <div>
                         <label>Host MySQL</label>
@@ -145,7 +193,13 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 <input type="password" name="db_pass" value="">
 
                 <label>Key Inicial de Teste</label>
-                <input type="text" name="initial_key" value="<?= htmlspecialchars($_POST['initial_key'] ?? 'DOOPLAY-TEST-0001-0001', ENT_QUOTES, 'UTF-8') ?>">
+                <input type="text" name="initial_key" value="<?= htmlspecialchars($_POST['initial_key'] ?? '', ENT_QUOTES, 'UTF-8') ?>">
+
+                <label>Senha do painel (mínimo 12 caracteres)</label>
+                <input type="password" name="admin_password" minlength="12" autocomplete="new-password" required>
+
+                <label>Confirme a senha do painel</label>
+                <input type="password" name="admin_password_confirm" minlength="12" autocomplete="new-password" required>
 
                 <div class="row">
                     <div>
