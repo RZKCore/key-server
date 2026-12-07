@@ -18,7 +18,7 @@ return [
     'saveLanguage' => 'Salvar idioma',
     'common' => ['dashboard' => 'Painel', 'logout' => 'Sair', 'pagination' => 'Paginação', 'primaryNavigation' => 'Navegação principal', 'adminPanel' => 'Administração'],
     'dashboard' => [
-        'title' => 'Visão geral', 'workspace' => 'Workspace', 'summary' => 'Resumo do servidor, das licenças e das atualizações recentes.',
+        'title' => 'Visão geral', 'workspace' => 'Área de trabalho', 'summary' => 'Resumo do servidor, das licenças e das atualizações recentes.',
         'sidebar' => 'Gerencie licenças e versões do seu servidor.', 'files' => 'arquivos', 'developers' => 'Desenvolvedores', 'endpoint' => 'Endpoint',
         'indicators' => 'Indicadores', 'licenseTotal' => 'Total de licenças', 'registeredKeys' => 'Chaves cadastradas',
         'validLicenses' => 'Licenças válidas', 'activeWithinTerm' => 'Ativas e dentro da validade',

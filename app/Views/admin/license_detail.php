@@ -21,8 +21,7 @@ $statusClass = in_array($status, ['valid', 'disabled', 'inactive', 'expired'], t
 <aside class="sidebar" aria-label="<?= esc(lang('Admin.common.primaryNavigation')) ?>">
   <div class="brand"><div class="brand-mark">KS</div><div><div class="brand-name">Key Server</div><span class="brand-caption"><?= lang('Admin.common.adminPanel') ?></span></div></div>
   <div class="nav-label"><?= lang('Admin.dashboard.workspace') ?></div>
-  <nav class="nav"><a href="<?= site_url('admin') ?>"><span class="nav-icon">◫</span><?= lang('Admin.navigation.overview') ?></a><a class="active" href="<?= site_url('admin/licenses') ?>"><span class="nav-icon">▤</span><?= lang('Admin.navigation.licenses') ?></a><a href="<?= site_url('admin/activations') ?>"><span class="nav-icon">◎</span><?= lang('Admin.navigation.activations') ?></a><a href="<?= site_url('admin/logs') ?>"><span class="nav-icon">≡</span><?= lang('Admin.navigation.logs') ?></a><a href="<?= site_url('admin/blocked-targets') ?>"><span class="nav-icon">⊘</span><?= lang('Admin.navigation.blocked') ?></a><a href="<?= site_url('admin/theme') ?>"><span class="nav-icon">◈</span><?= lang('Admin.navigation.theme') ?></a><a href="<?= site_url('admin/integrations') ?>"><span class="nav-icon">⌘</span><?= lang('Admin.navigation.integrations') ?></a><a href="<?= site_url('admin/updates') ?>"><span class="nav-icon">↻</span><?= lang('Admin.navigation.updates') ?></a>
-</nav>
+  <?= view('admin/_navigation', ['active' => 'licenses']) ?>
   <div class="sidebar-bottom"><strong>Key Server</strong><?= lang('Admin.licenseDetail.sidebar') ?></div>
 </aside>
 <main class="main">
