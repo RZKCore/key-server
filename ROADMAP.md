@@ -159,12 +159,9 @@ Transformar o painel em uma área administrativa profissional, com uma página d
 
 ## Estado atual
 
-- O painel tem autenticação, visão geral, criação e ativação/desativação de licença, token administrativo, atualização do Key Server e histórico de atualizações.
-- A visão geral e a tela de login receberam o primeiro redesenho profissional na versão `0.1.0-beta.4`.
-- As tabelas de ativações, registros, bloqueios e configurações já existem; várias ainda não têm uma página de gestão própria.
-- A fase 1 separa a visão geral e reduz a lista para as oito licenças recentes.
-- A fase 2 adiciona `/admin/licenses` com busca no servidor, filtros de estado, paginação, criação e ativação/desativação.
-- A fundação multilíngue será iniciada na Fase 1 e aplicada às páginas conforme cada fase for entregue; todas as páginas devem ter `pt-BR` e `en` antes da conclusão do plano.
-- A Fase 9 consulta e baixa Releases oficiais do GitHub em `/admin/updates`; o envio manual permanece como alternativa.
-- Na versão `0.1.0-beta.6`, a atualização automática está disponível, verifica a versão/tag e o digest SHA-256 quando fornecido pelo GitHub, e usa o mesmo backup e migrador do envio manual.
-- Próxima entrega recomendada: fase 3 — ficha individual da licença em `/admin/licenses/{id}`.
+- **Fase 1 — Parcial.** Visão geral e login receberam redesenho em `0.1.0-beta.4`; `/admin` agora resume indicadores e licenças recentes. Falta completar estrutura compartilhada, navegação para todas as páginas e internacionalização.
+- **Fase 2 — Parcial.** `/admin/licenses` oferece busca por chave, cliente, e-mail e pagamento, filtro por estado, paginação, criação e ativação/desativação. Faltam filtro por limite/validade, ordenação escolhida, renovação e exportação CSV.
+- **Fase 9 — Implementação publicada; validação de produção pendente.** A beta.6 adiciona `/admin/updates`, consulta Releases oficiais do GitHub, verifica tag/versão e o digest SHA-256 quando fornecido, e usa o mesmo backup/migrador do envio manual. O envio manual continua como alternativa. Ainda falta confirmar a instalação da beta.6 no servidor e validar uma atualização real iniciada pelo GitHub.
+- **Multilíngue — Planejado, ainda não implementado.** O painel continua em português; a configuração de idioma do CodeIgniter ainda está em inglês.
+- **Fases 3–8 e 10 — Não iniciadas.** As tabelas de ativações, registros, bloqueios e configurações já existem, mas ainda não têm as páginas administrativas planejadas.
+- **Próxima entrega recomendada:** concluir os itens pendentes da Fase 2 ou iniciar a Fase 3 — ficha individual em `/admin/licenses/{id}`. A Fase 3 reutiliza a página de licenças já publicada.
