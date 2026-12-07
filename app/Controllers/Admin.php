@@ -119,6 +119,98 @@ class Admin extends Controller
         ]);
     }
 
+    public function licenseDetail(int $id): string|\CodeIgniter\HTTP\RedirectResponse
+    {
+        if (! session()->get('admin_id')) {
+            return redirect()->to(site_url('admin/login'));
+        }
+
+        $db = db_connect();
+        $license = $db->table('licenses')->where('id', $id)->get()->getRowArray();
+        if (! $license) {
+            throw \CodeIgniter\Exceptions\PageNotFoundException::forPageNotFound('Licença não encontrada.');
+        }
+
+        if ($license['status'] === 'valid' && ! empty($license['expires_at']) && strtotime($license['expires_at']) < time()) {
+            $license['status'] = 'expired';
+        }
+
+        $sites = $db->table('license_sites')->where('license_id', $id)->orderBy('activated_at', 'DESC')->get()->getResultArray();
+        $logs = $db->table('license_logs')->where('license_key', $license['license_key'])->orderBy('id', 'DESC')->limit(25)->get()->getResultArray();
+        $limit = (int) $license['license_limit'];
+
+        return view('admin/license_detail', [
+            'username' => session()->get('admin_username'),
+            'license' => $license,
+            'sites' => $sites,
+            'logs' => $logs,
+            'siteCount' => count($sites),
+            'remaining' => $limit === 0 ? null : max(0, $limit - count($sites)),
+            'version' => trim((string) @file_get_contents(ROOTPATH . 'VERSION')) ?: 'desconhecida',
+            'csrf' => csrf_field(),
+        ]);
+    }
+
+    public function updateLicense(int $id): \CodeIgniter\HTTP\RedirectResponse
+    {
+        if (! session()->get('admin_id')) {
+            return redirect()->to(site_url('admin/login'));
+        }
+
+        $db = db_connect();
+        if (! $db->table('licenses')->where('id', $id)->countAllResults()) {
+            throw \CodeIgniter\Exceptions\PageNotFoundException::forPageNotFound('Licença não encontrada.');
+        }
+
+        $name = trim((string) $this->request->getPost('customer_name'));
+        $email = trim((string) $this->request->getPost('customer_email'));
+        $payment = trim((string) $this->request->getPost('payment_id'));
+        $limit = filter_var($this->request->getPost('license_limit'), FILTER_VALIDATE_INT);
+        if (mb_strlen($name) > 128 || mb_strlen($email) > 160 || mb_strlen($payment) > 64 || ($email !== '' && filter_var($email, FILTER_VALIDATE_EMAIL) === false) || $limit === false || $limit < 0 || $limit > 2147483647) {
+            session()->setFlashdata('admin_error', 'Confira o nome, o e-mail, a referência de pagamento e o limite de sites.');
+            return redirect()->to(site_url('admin/licenses/' . $id));
+        }
+
+        $db->table('licenses')->where('id', $id)->update([
+            'customer_name' => $name,
+            'customer_email' => $email,
+            'payment_id' => $payment,
+            'license_limit' => $limit,
+        ]);
+        session()->setFlashdata('admin_message', 'Dados do cliente atualizados.');
+
+        return redirect()->to(site_url('admin/licenses/' . $id));
+    }
+
+    public function renewLicense(int $id): \CodeIgniter\HTTP\RedirectResponse
+    {
+        if (! session()->get('admin_id')) {
+            return redirect()->to(site_url('admin/login'));
+        }
+
+        $days = filter_var($this->request->getPost('days'), FILTER_VALIDATE_INT);
+        if ($days === false || $days < 1 || $days > 36500) {
+            session()->setFlashdata('admin_error', 'Informe uma renovação entre 1 e 36.500 dias.');
+            return redirect()->to(site_url('admin/licenses/' . $id));
+        }
+
+        $db = db_connect();
+        $license = $db->table('licenses')->where('id', $id)->get()->getRowArray();
+        if (! $license) {
+            throw \CodeIgniter\Exceptions\PageNotFoundException::forPageNotFound('Licença não encontrada.');
+        }
+
+        $now = time();
+        $base = ! empty($license['expires_at']) && strtotime($license['expires_at']) > $now
+            ? strtotime($license['expires_at'])
+            : $now;
+        $expiry = date('Y-m-d 23:59:59', strtotime('+' . $days . ' days', $base));
+        $db->table('licenses')->where('id', $id)->update(['status' => 'valid', 'expires_at' => $expiry]);
+        session()->setFlashdata('admin_message', 'Licença renovada até ' . date('d/m/Y', strtotime($expiry)) . '.');
+
+        return redirect()->to(site_url('admin/licenses/' . $id));
+    }
+
     private function filterLicenseQuery(BaseBuilder $builder, string $query, string $status, string $now): BaseBuilder
     {
         if ($query !== '') {
@@ -280,7 +372,7 @@ class Admin extends Controller
         }
         db_connect()->table('licenses')->where('id', $id)->update(['status' => $status]);
         session()->setFlashdata('admin_message', 'Estado da licença atualizado.');
-        return redirect()->to(site_url('admin/licenses'));
+        return redirect()->to($this->request->getPost('return_to') === 'detail' ? site_url('admin/licenses/' . $id) : site_url('admin/licenses'));
     }
 
     public function logout(): \CodeIgniter\HTTP\RedirectResponse
