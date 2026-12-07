@@ -1,0 +1,15 @@
+# Local configuration and credentials
+/config.php
+/.env
+/install.lock
+
+# Uploaded release packages and operational data
+/releases/
+/logs/
+/cache/
+
+# Local/editor and OS files
+.DS_Store
+Thumbs.db
+/.idea/
+/.vscode/

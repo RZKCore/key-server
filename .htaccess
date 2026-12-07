@@ -1,0 +1,8 @@
+<FilesMatch "^(config\.php|schema\.sql|install\.lock)$">
+    Require all denied
+</FilesMatch>
+
+<IfModule mod_rewrite.c>
+    RewriteEngine On
+    RewriteRule ^releases/ - [F,L]
+</IfModule>
