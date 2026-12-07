@@ -46,9 +46,10 @@ class LicenseApi extends Controller
 
             if ($action === 'get_version') {
                 $settings = $this->settings();
-                $package = (string) ($settings['package_url'] ?? '');
+                $package = '';
                 $packageFile = basename((string) ($settings['package_file'] ?? ''));
-                if ($packageFile !== '' && $key !== '') {
+                $externalPackage = (string) ($settings['package_url'] ?? '');
+                if (($packageFile !== '' || $externalPackage !== '') && $key !== '') {
                     $license = $db->table('licenses')->where('license_key', $key)->get()->getRowArray();
                     if ($license && $this->status($license) === 'valid') {
                         $package = site_url('/?edd_action=download_package&license=' . rawurlencode($key));
@@ -61,18 +62,27 @@ class LicenseApi extends Controller
             }
 
             if ($action === 'download_package') {
+                $settings = $this->settings();
                 $license = $this->findLicense($key);
-                $file = basename((string) ($this->settings()['package_file'] ?? ''));
+                $file = basename((string) ($settings['package_file'] ?? ''));
                 $path = ROOTPATH . 'releases/' . $file;
                 if ($key === '' || !$license || $this->status($license) !== 'valid') {
                     $this->logAction($key, $action, $site, 'denied');
                     return $this->json(['error' => 'invalid_license'], 403);
                 }
+                if ($file !== '' && is_file($path)) {
+                    $this->logAction($key, $action, $site, 'valid');
+                    return $this->response->download($path, null)->setFileName($file);
+                }
+                $externalPackage = (string) ($settings['package_url'] ?? '');
+                $scheme = strtolower((string) parse_url($externalPackage, PHP_URL_SCHEME));
+                if ($externalPackage !== '' && filter_var($externalPackage, FILTER_VALIDATE_URL) !== false && in_array($scheme, ['http', 'https'], true)) {
+                    $this->logAction($key, $action, $site, 'valid_external');
+                    return redirect()->to($externalPackage);
+                }
                 if ($file === '' || !is_file($path)) {
                     return $this->json(['error' => 'package_not_found'], 404);
                 }
-                $this->logAction($key, $action, $site, 'valid');
-                return $this->response->download($path, null)->setFileName($file);
             }
 
             if ($action === '' || $key === '') {

@@ -22,6 +22,7 @@ $statusLabels = ['valid' => 'Válida', 'disabled' => 'Desativada', 'inactive' =>
     <a href="<?= site_url('admin/activations') ?>"><span class="nav-icon">◎</span>Ativações</a>
     <a href="<?= site_url('admin/logs') ?>"><span class="nav-icon">≡</span>Registros</a>
     <a href="<?= site_url('admin/blocked-targets') ?>"><span class="nav-icon">⊘</span>Bloqueios</a>
+    <a href="<?= site_url('admin/theme') ?>"><span class="nav-icon">◈</span>Versões Dooplay</a>
     <a href="<?= site_url('admin/updates') ?>"><span class="nav-icon">↻</span>Atualizações</a>
     <a href="#integracao"><span class="nav-icon">⌘</span>Integração API</a>
   </nav>

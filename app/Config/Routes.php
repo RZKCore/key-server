@@ -13,6 +13,8 @@ $routes->get('admin/logs', 'Admin::logs');
 $routes->get('admin/blocked-targets', 'Admin::blockedTargets');
 $routes->post('admin/blocked-targets', 'Admin::createBlockedTarget');
 $routes->post('admin/blocked-targets/(:num)/remove', 'Admin::removeBlockedTarget/$1');
+$routes->get('admin/theme', 'Admin::theme');
+$routes->post('admin/theme', 'Admin::saveTheme');
 $routes->get('admin/licenses/(:num)', 'Admin::licenseDetail/$1');
 $routes->get('admin/licenses/export', 'Admin::exportLicenses');
 $routes->get('admin/licenses', 'Admin::licenses');

@@ -451,6 +451,129 @@ class Admin extends Controller
         return strlen($normalized) <= 255 ? $normalized : null;
     }
 
+    public function theme(): string|\CodeIgniter\HTTP\RedirectResponse
+    {
+        if (! session()->get('admin_id')) {
+            return redirect()->to(site_url('admin/login'));
+        }
+
+        $db = db_connect();
+        $settings = [];
+        foreach ($db->table('app_settings')->get()->getResultArray() as $row) {
+            $settings[$row['setting_key']] = $row['setting_value'];
+        }
+        $packageFile = basename((string) ($settings['package_file'] ?? ''));
+        $packagePath = $packageFile !== '' ? ROOTPATH . 'releases' . DIRECTORY_SEPARATOR . $packageFile : '';
+        $packageExists = $packagePath !== '' && is_file($packagePath);
+
+        return view('admin/theme', [
+            'username' => session()->get('admin_username'),
+            'settings' => $settings,
+            'packageExists' => $packageExists,
+            'packageSize' => $packageExists ? filesize($packagePath) : 0,
+            'packageSha256' => $packageExists ? hash_file('sha256', $packagePath) : '',
+            'csrf' => csrf_field(),
+            'version' => trim((string) @file_get_contents(ROOTPATH . 'VERSION')) ?: 'desconhecida',
+        ]);
+    }
+
+    public function saveTheme(): \CodeIgniter\HTTP\RedirectResponse
+    {
+        if (! session()->get('admin_id')) {
+            return redirect()->to(site_url('admin/login'));
+        }
+
+        $themeVersion = trim((string) $this->request->getPost('theme_version'));
+        $themeUrl = trim((string) $this->request->getPost('theme_url'));
+        $packageUrl = trim((string) $this->request->getPost('package_url'));
+        $changelog = trim((string) $this->request->getPost('changelog'));
+        $mode = (string) $this->request->getPost('package_mode');
+        $validUrl = static fn (string $url): bool => $url === '' || (filter_var($url, FILTER_VALIDATE_URL) !== false && in_array(strtolower((string) parse_url($url, PHP_URL_SCHEME)), ['http', 'https'], true));
+
+        if (! preg_match('/^[A-Za-z0-9][A-Za-z0-9._+-]{0,31}$/D', $themeVersion) || ! $validUrl($themeUrl) || ! $validUrl($packageUrl) || mb_strlen($changelog) > 20000 || ! in_array($mode, ['internal', 'external', 'none'], true)) {
+            session()->setFlashdata('admin_error', 'Confira a versão, os endereços HTTP/HTTPS, o changelog e a origem do pacote.');
+            return redirect()->to(site_url('admin/theme'));
+        }
+
+        $db = db_connect();
+        $currentFile = basename((string) ($db->table('app_settings')->where('setting_key', 'package_file')->get()->getRow('setting_value') ?? ''));
+        $packageFile = $mode === 'internal' ? $currentFile : '';
+        $storedPackageUrl = $mode === 'external' ? $packageUrl : '';
+        $upload = $this->request->getFile('package');
+        $movedPath = null;
+
+        if ($upload !== null && $upload->getError() !== UPLOAD_ERR_NO_FILE) {
+            if (! $upload->isValid() || strtolower($upload->getClientExtension()) !== 'zip' || $upload->getSize() > 100 * 1024 * 1024) {
+                session()->setFlashdata('admin_error', 'Selecione um ZIP válido de até 100 MB.');
+                return redirect()->to(site_url('admin/theme'));
+            }
+            if ($mode !== 'internal') {
+                session()->setFlashdata('admin_error', 'Para usar o pacote enviado, selecione a origem “ZIP armazenado no servidor”.');
+                return redirect()->to(site_url('admin/theme'));
+            }
+
+            $zip = new \ZipArchive();
+            if ($zip->open($upload->getTempName()) !== true) {
+                session()->setFlashdata('admin_error', 'O arquivo enviado não é um ZIP legível.');
+                return redirect()->to(site_url('admin/theme'));
+            }
+            $zip->close();
+
+            $sha256 = hash_file('sha256', $upload->getTempName());
+            $safeVersion = preg_replace('/[^A-Za-z0-9._-]/', '-', $themeVersion);
+            $packageFile = 'dooplay-' . $safeVersion . '-' . substr($sha256, 0, 12) . '.zip';
+            $releaseDir = ROOTPATH . 'releases';
+            if (! is_dir($releaseDir) && ! @mkdir($releaseDir, 0750, true) && ! is_dir($releaseDir)) {
+                session()->setFlashdata('admin_error', 'Não foi possível criar a pasta releases/. Verifique as permissões da hospedagem.');
+                return redirect()->to(site_url('admin/theme'));
+            }
+            if (! $upload->move($releaseDir, $packageFile, true)) {
+                session()->setFlashdata('admin_error', 'Não foi possível guardar o pacote em releases/. Verifique as permissões e o espaço disponível.');
+                return redirect()->to(site_url('admin/theme'));
+            }
+            $movedPath = $releaseDir . DIRECTORY_SEPARATOR . $packageFile;
+            $storedPackageUrl = '';
+        } elseif ($mode === 'internal' && ($currentFile === '' || ! is_file(ROOTPATH . 'releases' . DIRECTORY_SEPARATOR . $currentFile))) {
+            session()->setFlashdata('admin_error', 'Envie um ZIP para usar o armazenamento interno, ou escolha um endereço externo.');
+            return redirect()->to(site_url('admin/theme'));
+        } elseif ($mode === 'external' && $packageUrl === '') {
+            session()->setFlashdata('admin_error', 'Informe um endereço HTTP/HTTPS para o pacote externo.');
+            return redirect()->to(site_url('admin/theme'));
+        }
+
+        $settings = [
+            'theme_version' => $themeVersion,
+            'theme_url' => $themeUrl,
+            'package_url' => $storedPackageUrl,
+            'package_file' => $packageFile,
+            'changelog' => $changelog,
+        ];
+        try {
+            $db->transBegin();
+            foreach ($settings as $key => $value) {
+                $exists = $db->table('app_settings')->where('setting_key', $key)->countAllResults();
+                if ($exists) {
+                    $db->table('app_settings')->where('setting_key', $key)->update(['setting_value' => $value]);
+                } else {
+                    $db->table('app_settings')->insert(['setting_key' => $key, 'setting_value' => $value]);
+                }
+            }
+            if ($db->transStatus() === false) {
+                throw new \RuntimeException('O banco recusou as configurações da versão.');
+            }
+            $db->transCommit();
+        } catch (\Throwable $exception) {
+            $db->transRollback();
+            if ($movedPath !== null && is_file($movedPath)) @unlink($movedPath);
+            log_message('error', 'Falha ao salvar a configuração do pacote Dooplay: {message}', ['message' => $exception->getMessage()]);
+            session()->setFlashdata('admin_error', 'Não foi possível salvar a versão e o pacote. Verifique o banco de dados e tente novamente.');
+            return redirect()->to(site_url('admin/theme'));
+        }
+
+        session()->setFlashdata('admin_message', 'Versão do Dooplay atualizada. O endpoint get_version já serve os dados e o pacote configurados.');
+        return redirect()->to(site_url('admin/theme'));
+    }
+
     public function licenseDetail(int $id): string|\CodeIgniter\HTTP\RedirectResponse
     {
         if (! session()->get('admin_id')) {
