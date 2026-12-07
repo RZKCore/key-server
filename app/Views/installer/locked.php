@@ -1,0 +1,1 @@
+<!doctype html><html lang="pt-BR"><meta charset="utf-8"><title>Instalador bloqueado</title><body><h1>Instalador bloqueado</h1><p>O Key Server já foi instalado. Remova a configuração e o arquivo de trava apenas se estiver reinstalando.</p></body></html>

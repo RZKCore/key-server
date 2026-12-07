@@ -1,45 +1,55 @@
-# Dooplay Key Server
+# Key Server
 
-Servidor PHP/MySQL para validar licenças do tema, administrar ativações por domínio e publicar pacotes de atualização.
+Servidor de licenças e atualizações do tema Dooplay, refeito em CodeIgniter 4.7.7. A instalação inicial é feita pelo navegador. O pacote de hospedagem precisa incluir a pasta `vendor/`; o código-fonte do GitHub, sozinho, não contém as dependências.
 
 ## Requisitos
 
-- PHP 8.0 ou superior, com PDO MySQL e ZipArchive habilitados.
-- MySQL 5.7+ ou MariaDB equivalente.
-- HTTPS habilitado para o painel e os endpoints de administração.
-- Apache com `mod_rewrite` e `AllowOverride All`, ou regras equivalentes no Nginx.
+- PHP 8.2 ou superior.
+- MySQL 5.7+ ou MariaDB compatível, com banco vazio e usuário dedicado.
+- Extensões PHP `mysqli`, `intl`, `mbstring` e `zip` habilitadas.
+- HTTPS recomendado para painel e APIs.
 
-## Instalação
+## Instalação no DirectAdmin
 
-1. Crie um banco e um usuário MySQL dedicado; não use `root` em produção.
-2. Envie os arquivos do servidor para uma pasta própria no site.
-3. Abra `install.php`, preencha os dados do banco e crie uma senha forte para o painel.
-4. Após a instalação, remova `install.php` do servidor. Preserve `config.php` e `install.lock` fora do Git.
-5. Acesse `admin.php`, confira a aba **Segurança & API** e configure a URL/versão do tema.
-6. Publique os pacotes somente na pasta `releases/`; o servidor bloqueia acesso HTTP direto a essa pasta.
+1. No DirectAdmin, crie um banco MySQL e um usuário e conceda ao usuário acesso ao banco.
+2. Baixe o pacote de instalação anexado à versão desejada na seção **Releases** do GitHub. Ele inclui `vendor/`; não use os botões **Source code** do GitHub para instalar.
+3. Envie o ZIP para `domains/SEU_DOMINIO/public_html/` e extraia o conteúdo ali. A estrutura deve conter `app/`, `public/`, `vendor/` e `writable/` lado a lado.
+4. Configure o document root do domínio para `domains/SEU_DOMINIO/public_html/public`.
+5. Acesse `https://SEU_DOMINIO/install`. O instalador detecta o endereço atual, incluindo protocolo, porta e subpasta. Informe os dados do banco e crie o usuário e a senha do painel (mínimo de 12 caracteres).
+6. Guarde o token da API administrativa que aparece ao concluir. Depois entre em `/admin` e cadastre uma licença de teste.
 
-O instalador não cria mais uma licença de teste ativa automaticamente. Cadastre licenças reais pelo painel ou pela API administrativa.
+O instalador cria as tabelas e grava `.env` e `install.lock` na raiz privada da aplicação. O PHP precisa poder gravar nessa raiz e em `writable/` durante a instalação. Depois de instalar, retire a permissão de escrita da raiz se não for mais necessária; mantenha `writable/` gravável pelo PHP.
 
-## Proteções do servidor web
+Não é necessário executar Composer na hospedagem. Se a extração pelo Gerenciador de Arquivos do DirectAdmin falhar, use SSH na pasta `public_html`:
 
-O arquivo `.htaccess` protege configuração, schema, trava de instalação, diretório `.git` e pacotes em `releases/`. Em Nginx, aplique regras equivalentes no bloco `server`:
-
-```nginx
-location ~* ^/([.]git|releases)(/|$) { deny all; }
-location ~* ^/(config[.]php|install[.]lock|schema[.]sql|[.]user[.]ini|[.]gitignore)$ { deny all; }
-autoindex off;
+```sh
+if [ -d vendor ]; then chmod -R u+rwX,go+rX vendor; fi
+unzip -o key-server-release.zip
+test -f vendor/codeigniter4/framework/system/Boot.php && echo "Dependências extraídas"
 ```
 
-Não publique uma cópia de produção do `config.php` no repositório. O arquivo está listado no `.gitignore`; `config.example.php` contém apenas valores demonstrativos e não deve ser usado como configuração ativa.
+Se o painel indicar permissão negada nos arquivos de erro da aplicação, corrija as permissões da pasta `app/` para que a conta possa ler os arquivos:
 
-Por padrão, os logs usam `REMOTE_ADDR`. Se o servidor estiver atrás de um proxy confiável, liste os IPs ou CIDRs desse proxy em `trusted_proxies` no `config.php`; só então o endereço `CF-Connecting-IP` será aceito.
+```sh
+chmod -R u+rwX,go+rX app
+```
 
-## APIs
+Não use `777`. Se `chmod` retornar `Operation not permitted`, peça à hospedagem para corrigir a propriedade dos arquivos para sua conta DirectAdmin.
 
-O endpoint de licença continua aceitando `edd_action`, `license` e `url` para manter compatibilidade com o tema. O domínio é normalizado antes de vincular a ativação; instalações antigas que não enviam `url` continuam usando o identificador legado `default`.
+## Teste e solução de problemas
 
-A API administrativa aceita apenas `POST` para `/api_admin.php`, com `Authorization: Bearer <api_token>` e JSON ou formulário de até 16 KB. As ações são `create`, `renew`, `enable` e `disable`. Erros de parâmetro, licença duplicada ou licença inexistente retornam códigos HTTP específicos.
+- Acesse `/install` e confirme que a URL detectada corresponde ao domínio e protocolo usados no navegador.
+- Se o site disser que `vendor/codeigniter4/framework/system/Boot.php` não foi encontrado, verifique se esse arquivo existe dentro de `public_html/vendor/`.
+- No SSH, `php spark routes` mostra as rotas reconhecidas pelo CodeIgniter.
+- Para o painel, acesse `/admin`; o token da API é mostrado após a instalação e no painel autenticado.
 
-## Atualização
+## Endpoints
 
-Antes de atualizar, faça backup do banco, da configuração e da pasta `releases/`. O painel preserva esses dados durante a atualização do Key Server. Confira o changelog e valide o fluxo de licença e download em ambiente de teste antes de atualizar a instalação de produção.
+- API de licenças do tema: `/?edd_action=activate_license`. Também aceita `check_license`, `deactivate_license`, `get_version` e `download_package`, mantendo os parâmetros `license` e `url` do tema.
+- API administrativa: `POST /api_admin.php`, com `Authorization: Bearer <token>` e JSON. Ações: `create`, `renew`, `enable` e `disable`.
+
+## Atualizações
+
+A atualização automática do próprio Key Server pelo painel ainda não está disponível. As licenças e configurações da instalação ficam no banco e em `.env`; não execute o instalador novamente em uma instalação existente. Antes de substituir arquivos em uma hospedagem de teste, faça backup do banco, de `.env`, `install.lock` e de `releases/`.
+
+Ao publicar uma tag `vMAJOR.MINOR.PATCH`, o GitHub Actions monta o ZIP completo de instalação e anexa o arquivo à Release correspondente.
