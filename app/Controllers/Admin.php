@@ -3,6 +3,7 @@
 namespace App\Controllers;
 
 use CodeIgniter\Controller;
+use CodeIgniter\Database\BaseBuilder;
 use App\Libraries\UpdateManager;
 
 class Admin extends Controller
@@ -40,20 +41,106 @@ class Admin extends Controller
         }
 
         $db = db_connect();
+        $today = date('Y-m-d H:i:s');
         $updates = $db->tableExists('keyserver_updates')
             ? $db->table('keyserver_updates')->orderBy('id', 'DESC')->limit(10)->get()->getResultArray()
             : [];
         return view('admin/dashboard', [
             'username' => session()->get('admin_username'),
             'licenses' => $db->table('licenses')->countAllResults(),
-            'active' => $db->table('licenses')->where('status', 'valid')->countAllResults(),
+            'active' => $db->table('licenses')->where('status', 'valid')->groupStart()->where('expires_at', null)->orWhere('expires_at >=', $today)->groupEnd()->countAllResults(),
             'sites' => $db->table('license_sites')->countAllResults(),
-            'recentLicenses' => $db->table('licenses')->orderBy('id', 'DESC')->limit(50)->get()->getResultArray(),
+            'recentLicenses' => $db->table('licenses')->orderBy('id', 'DESC')->limit(8)->get()->getResultArray(),
             'apiToken' => (string) ($db->table('app_settings')->where('setting_key', 'api_token')->get()->getRow('setting_value') ?? ''),
             'csrf' => csrf_field(),
             'version' => trim((string) @file_get_contents(ROOTPATH . 'VERSION')) ?: 'desconhecida',
             'updates' => $updates,
         ]);
+    }
+
+    public function licenses(): string|\CodeIgniter\HTTP\RedirectResponse
+    {
+        if (! session()->get('admin_id')) {
+            return redirect()->to(site_url('admin/login'));
+        }
+
+        $db = db_connect();
+        $rawQuery = $this->request->getGet('q');
+        $query = is_string($rawQuery) ? mb_substr(trim($rawQuery), 0, 128) : '';
+        $rawStatus = $this->request->getGet('status');
+        $status = is_string($rawStatus) ? $rawStatus : '';
+        if (! in_array($status, ['', 'valid', 'expired', 'disabled', 'inactive'], true)) {
+            $status = '';
+        }
+        $perPage = 20;
+        $now = date('Y-m-d H:i:s');
+
+        $count = $this->filterLicenseQuery($db->table('licenses'), $query, $status, $now)->countAllResults();
+        $totalPages = max(1, (int) ceil($count / $perPage));
+        $rawPage = filter_var($this->request->getGet('page'), FILTER_VALIDATE_INT);
+        $page = min(max(1, $rawPage === false ? 1 : $rawPage), $totalPages);
+        $licenses = $this->filterLicenseQuery($db->table('licenses'), $query, $status, $now)
+            ->orderBy('id', 'DESC')
+            ->limit($perPage, ($page - 1) * $perPage)
+            ->get()
+            ->getResultArray();
+
+        foreach ($licenses as &$license) {
+            if ($license['status'] === 'valid' && ! empty($license['expires_at']) && strtotime($license['expires_at']) < time()) {
+                $license['status'] = 'expired';
+            }
+        }
+        unset($license);
+
+        $pageLinks = [];
+        for ($number = max(1, $page - 2); $number <= min($totalPages, $page + 2); $number++) {
+            $params = array_filter(['q' => $query, 'status' => $status, 'page' => $number], static fn ($value): bool => $value !== '' && $value !== null);
+            $pageLinks[] = ['number' => $number, 'url' => site_url('admin/licenses') . '?' . http_build_query($params)];
+        }
+        $previousParams = array_filter(['q' => $query, 'status' => $status, 'page' => max(1, $page - 1)], static fn ($value): bool => $value !== '' && $value !== null);
+        $nextParams = array_filter(['q' => $query, 'status' => $status, 'page' => min($totalPages, $page + 1)], static fn ($value): bool => $value !== '' && $value !== null);
+
+        return view('admin/licenses', [
+            'username' => session()->get('admin_username'),
+            'licenses' => $licenses,
+            'count' => $count,
+            'page' => $page,
+            'totalPages' => $totalPages,
+            'pageLinks' => $pageLinks,
+            'previousUrl' => site_url('admin/licenses') . '?' . http_build_query($previousParams),
+            'nextUrl' => site_url('admin/licenses') . '?' . http_build_query($nextParams),
+            'start' => $count === 0 ? 0 : (($page - 1) * $perPage) + 1,
+            'end' => min($page * $perPage, $count),
+            'query' => $query,
+            'statusFilter' => $status,
+            'version' => trim((string) @file_get_contents(ROOTPATH . 'VERSION')) ?: 'desconhecida',
+            'csrf' => csrf_field(),
+        ]);
+    }
+
+    private function filterLicenseQuery(BaseBuilder $builder, string $query, string $status, string $now): BaseBuilder
+    {
+        if ($query !== '') {
+            $builder->groupStart()
+                ->like('license_key', $query)
+                ->orLike('customer_name', $query)
+                ->orLike('customer_email', $query)
+                ->orLike('payment_id', $query)
+                ->groupEnd();
+        }
+
+        if ($status === 'valid') {
+            $builder->where('status', 'valid')->groupStart()->where('expires_at', null)->orWhere('expires_at >=', $now)->groupEnd();
+        } elseif ($status === 'expired') {
+            $builder->groupStart()
+                ->where('status', 'expired')
+                ->orGroupStart()->where('status', 'valid')->where('expires_at <', $now)->where('expires_at IS NOT NULL', null, false)->groupEnd()
+                ->groupEnd();
+        } elseif ($status !== '') {
+            $builder->where('status', $status);
+        }
+
+        return $builder;
     }
 
     public function applyUpdate(): \CodeIgniter\HTTP\RedirectResponse
@@ -91,7 +178,7 @@ class Admin extends Controller
         if ($key === '') $key = 'DOO-' . strtoupper(bin2hex(random_bytes(16)));
         if (strlen($key) > 128 || preg_match('/[\x00-\x1F\x7F]/', $key) || $limit === false || $limit < 0 || $days === false || $days < 0 || $days > 36500) {
             session()->setFlashdata('admin_error', 'Confira a chave, o limite e a duração informados.');
-            return redirect()->to(site_url('admin'));
+            return redirect()->to(site_url('admin/licenses'));
         }
         $expiry = $days > 0 ? date('Y-m-d 23:59:59', strtotime('+' . $days . ' days')) : null;
         try {
@@ -108,7 +195,7 @@ class Admin extends Controller
         } catch (\Throwable) {
             session()->setFlashdata('admin_error', 'A chave informada já existe ou não pôde ser criada.');
         }
-        return redirect()->to(site_url('admin'));
+        return redirect()->to(site_url('admin/licenses'));
     }
 
     public function setLicenseStatus(int $id): \CodeIgniter\HTTP\RedirectResponse
@@ -117,11 +204,11 @@ class Admin extends Controller
         $status = (string) $this->request->getPost('status');
         if (!in_array($status, ['valid', 'disabled'], true)) {
             session()->setFlashdata('admin_error', 'Estado de licença inválido.');
-            return redirect()->to(site_url('admin'));
+            return redirect()->to(site_url('admin/licenses'));
         }
         db_connect()->table('licenses')->where('id', $id)->update(['status' => $status]);
         session()->setFlashdata('admin_message', 'Estado da licença atualizado.');
-        return redirect()->to(site_url('admin'));
+        return redirect()->to(site_url('admin/licenses'));
     }
 
     public function logout(): \CodeIgniter\HTTP\RedirectResponse

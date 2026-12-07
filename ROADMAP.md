@@ -1,0 +1,151 @@
+# Plano de evolução do painel Key Server
+
+## Objetivo
+
+Transformar o painel em uma área administrativa profissional, com uma página dedicada para cada função. O plano preserva as instalações atuais, o banco de licenças, os endpoints usados pelo tema Dooplay e o atualizador que já foi validado no servidor.
+
+## Estrutura de navegação desejada
+
+- Visão geral — `/admin`
+- Licenças — `/admin/licenses`
+- Detalhe da licença — `/admin/licenses/{id}`
+- Ativações — `/admin/activations`
+- Registros — `/admin/logs`
+- Bloqueios — `/admin/blocked-targets`
+- Versões do Dooplay — `/admin/theme`
+- API e integrações — `/admin/integrations`
+- Atualizações do Key Server — `/admin/updates`
+- Configurações e segurança — `/admin/settings`
+
+## Fases
+
+### Fase 1 — Visão geral e estrutura comum
+
+**Página:** `/admin`
+
+- Manter os indicadores de licenças, licenças válidas e ativações.
+- Mostrar atividade recente, últimas licenças e situação da versão instalada.
+- Criar navegação lateral comum, cabeçalho, mensagens de sucesso/erro, estados vazios e layout responsivo.
+- Remover formulários de gestão detalhada desta página; deixar atalhos para as páginas próprias.
+
+**Concluída quando:** a visão geral resume o sistema e todas as seções têm uma entrada clara na navegação.
+
+### Fase 2 — Lista e gestão de licenças
+
+**Página:** `/admin/licenses`
+
+- Listar licenças com busca por chave, cliente, e-mail e pagamento.
+- Filtrar por estado, validade e limite; ordenar e paginar no servidor.
+- Criar licença com validação visível e confirmação do resultado.
+- Ativar, desativar e renovar com confirmação e mensagem clara.
+- Exportar CSV respeitando os filtros aplicados.
+
+**Concluída quando:** é possível localizar e administrar uma licença sem percorrer a lista completa nem usar a página inicial.
+
+### Fase 3 — Ficha individual da licença
+
+**Página:** `/admin/licenses/{id}`
+
+- Mostrar cliente, chave, estado, validade, limite, referência de pagamento e datas.
+- Mostrar os sites ativados e o histórico recente de chamadas daquela chave.
+- Permitir editar dados do cliente, renovar, ativar/desativar e copiar a chave.
+- Pedir confirmação antes de ações que alterem o acesso.
+
+**Concluída quando:** todas as informações e ações de uma licença ficam reunidas na sua ficha.
+
+### Fase 4 — Ativações e sites
+
+**Página:** `/admin/activations`
+
+- Listar sites ligados às licenças, com busca por domínio e chave.
+- Mostrar cliente, data da ativação e uso do limite, por exemplo `2 de 5`.
+- Permitir remover uma ativação manualmente com confirmação.
+- Atualizar os indicadores após a remoção.
+
+**Concluída quando:** o suporte consegue identificar e liberar uma ativação sem editar o banco manualmente.
+
+### Fase 5 — Registros e auditoria
+
+**Página:** `/admin/logs`
+
+- Consultar `license_logs` por período, chave, domínio, ação e resultado.
+- Exibir paginação e detalhes de cada chamada sem carregar o histórico inteiro de uma vez.
+- Exportar resultados filtrados para CSV.
+- Distinguir falhas, bloqueios, ativações, validações e downloads.
+
+**Concluída quando:** uma ocorrência reportada pelo cliente pode ser rastreada pela interface.
+
+### Fase 6 — Lista de bloqueios
+
+**Página:** `/admin/blocked-targets`
+
+- Consultar e pesquisar os domínios e endereços bloqueados em `blocked_targets`.
+- Adicionar e remover bloqueios, incluindo o motivo e a data.
+- Validar o formato do domínio ou endereço antes de salvar.
+- Mostrar claramente o efeito do bloqueio sobre as chamadas da API.
+
+**Concluída quando:** bloqueios podem ser geridos com segurança pela interface e aparecem nos registros relevantes.
+
+### Fase 7 — Versões e pacotes do Dooplay
+
+**Página:** `/admin/theme`
+
+- Administrar a versão do tema, changelog, URL informativa e pacote de download.
+- Enviar pacote para `releases/`, validar tamanho e extensão, calcular SHA-256 e guardar somente o nome seguro do arquivo.
+- Mostrar qual versão e pacote são servidos pela API `get_version` e `download_package`.
+- Preservar a validação de licença antes de liberar downloads.
+
+**Concluída quando:** a publicação de uma versão do Dooplay não depende de editar diretamente `app_settings` ou arquivos por SSH.
+
+### Fase 8 — API e integrações
+
+**Página:** `/admin/integrations`
+
+- Mostrar endpoint, ações suportadas e exemplos de uso para o tema e integrações administrativas.
+- Permitir revelar, copiar e rotacionar o token Bearer.
+- Ao rotacionar, mostrar aviso para atualizar as integrações que usam o token antigo.
+- Apresentar respostas recentes da API a partir dos registros existentes.
+
+**Concluída quando:** o administrador consegue configurar uma integração sem procurar instruções no código-fonte.
+
+### Fase 9 — Atualizações do próprio Key Server
+
+**Página:** `/admin/updates`
+
+- Transferir para esta página o envio do ZIP que hoje aparece no painel principal.
+- Mostrar versão instalada, arquivo selecionado, limite de upload, migrações, backups e histórico.
+- Confirmar a versão do pacote antes de aplicar e bloquear envios duplicados durante o processo.
+- Manter `.env`, `install.lock`, banco, `writable/` e pacotes do tema intactos.
+- Mostrar instruções de recuperação quando permissões da hospedagem impedirem a atualização.
+
+**Concluída quando:** atualizar o Key Server é uma tarefa isolada, rastreável e não exige reinstalação.
+
+### Fase 10 — Configurações e segurança
+
+**Página:** `/admin/settings`
+
+- Gerir usuários do painel, com criação, redefinição de senha e desativação segura.
+- Manter senhas com hash e proteger todas as rotas administrativas por sessão e CSRF.
+- Mostrar informações não secretas do ambiente, versão do PHP/CodeIgniter e permissões necessárias.
+- Permitir ajustar preferências seguras do sistema sem expor credenciais do banco.
+- Registrar ações administrativas importantes para auditoria.
+
+**Concluída quando:** o painel suporta mais de um administrador e oferece visibilidade operacional sem revelar segredos.
+
+## Regras de implementação
+
+1. Cada item principal da navegação abre sua própria rota e página; a página inicial não vira uma tela com todos os formulários.
+2. Novas alterações de banco entram como migrações versionadas e compatíveis com instalações existentes.
+3. Nenhuma atualização do painel apaga licenças, ativações, logs, configurações ou arquivos de release do tema.
+4. Rotas de escrita exigem sessão administrativa e proteção CSRF; API continua protegida por Bearer token.
+5. Listas usam paginação no servidor e escapam todo conteúdo vindo do banco.
+6. Cada fase é publicada como uma Release instalável e inclui instruções de atualização e recuperação.
+
+## Estado atual
+
+- O painel tem autenticação, visão geral, criação e ativação/desativação de licença, token administrativo, atualização do Key Server e histórico de atualizações.
+- A visão geral e a tela de login receberam o primeiro redesenho profissional na versão `0.1.0-beta.4`.
+- As tabelas de ativações, registros, bloqueios e configurações já existem; várias ainda não têm uma página de gestão própria.
+- A fase 1 separa a visão geral e reduz a lista para as oito licenças recentes.
+- A fase 2 adiciona `/admin/licenses` com busca no servidor, filtros de estado, paginação, criação e ativação/desativação.
+- Próxima entrega recomendada: fase 3 — ficha individual da licença em `/admin/licenses/{id}`.

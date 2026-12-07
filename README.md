@@ -16,7 +16,7 @@ Servidor de licenças e atualizações do tema Dooplay, refeito em CodeIgniter 4
 3. Envie o ZIP para `domains/SEU_DOMINIO/public_html/` e extraia o conteúdo ali. A estrutura deve conter `app/`, `public/`, `vendor/` e `writable/` lado a lado.
 4. Configure o document root do domínio para `domains/SEU_DOMINIO/public_html/public`.
 5. Acesse `https://SEU_DOMINIO/install`. O instalador detecta o endereço atual, incluindo protocolo, porta e subpasta. Informe os dados do banco e crie o usuário e a senha do painel (mínimo de 12 caracteres).
-6. Guarde o token da API administrativa que aparece ao concluir. Depois entre em `/admin` e cadastre uma licença de teste.
+6. Guarde o token da API administrativa que aparece ao concluir. Entre em `/admin/licenses` para cadastrar e administrar licenças; `/admin` mostra os indicadores do servidor.
 
 O instalador cria as tabelas e grava `.env` e `install.lock` na raiz privada da aplicação. O PHP precisa poder gravar nessa raiz e em `writable/` durante a instalação. Depois de instalar, retire a permissão de escrita da raiz se não for mais necessária; mantenha `writable/` gravável pelo PHP.
 
@@ -42,6 +42,7 @@ Não use `777`. Se `chmod` retornar `Operation not permitted`, peça à hospedag
 - Se o site disser que `vendor/codeigniter4/framework/system/Boot.php` não foi encontrado, verifique se esse arquivo existe dentro de `public_html/vendor/`.
 - No SSH, `php spark routes` mostra as rotas reconhecidas pelo CodeIgniter.
 - Para o painel, acesse `/admin`; o token da API é mostrado após a instalação e no painel autenticado.
+- Para pesquisar, filtrar, paginar, criar ou ativar/desativar licenças, acesse `/admin/licenses`.
 
 ## Endpoints
 
