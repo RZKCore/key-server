@@ -17,6 +17,18 @@ Transformar o painel em uma área administrativa profissional, com uma página d
 - Atualizações do Key Server — `/admin/updates`
 - Configurações e segurança — `/admin/settings`
 
+## Suporte multilíngue (transversal às dez fases)
+
+- Idiomas iniciais do painel: português do Brasil (`pt-BR`) e inglês (`en`). A estrutura deve permitir adicionar espanhol (`es`) depois sem reescrever as páginas.
+- Português do Brasil é o idioma padrão. O administrador pode trocar o idioma no menu da conta; a preferência fica salva para a próxima sessão.
+- Textos de interface, estados, mensagens de validação, confirmações, botões, navegação e estados vazios usam arquivos de tradução do CodeIgniter, sem frases fixas espalhadas pelas views e controllers.
+- Cada página nova da Fase 2 em diante entrega as traduções em `pt-BR` e `en` junto com a própria funcionalidade.
+- Datas, números e rótulos de validade são apresentados conforme o idioma escolhido; chaves, domínios, e-mails e conteúdo do changelog mantêm o valor original.
+- O seletor indica o idioma ativo. Se faltar uma tradução, o sistema usa `pt-BR` como fallback e registra a chave ausente para correção.
+- Os contratos da API do Dooplay permanecem estáveis e independentes do idioma da interface; códigos e campos consumidos pelo tema não serão traduzidos.
+
+**Critério multilíngue:** todas as páginas administrativas publicadas ficam completas em `pt-BR` e `en`, sem misturar idiomas na mesma tela, e a escolha continua após sair e entrar novamente.
+
 ## Fases
 
 ### Fase 1 — Visão geral e estrutura comum
@@ -26,6 +38,8 @@ Transformar o painel em uma área administrativa profissional, com uma página d
 - Manter os indicadores de licenças, licenças válidas e ativações.
 - Mostrar atividade recente, últimas licenças e situação da versão instalada.
 - Criar navegação lateral comum, cabeçalho, mensagens de sucesso/erro, estados vazios e layout responsivo.
+- Estabelecer a estrutura de tradução e concluir a interface compartilhada e a visão geral em `pt-BR` e `en`.
+- Adicionar seletor de idioma à conta e persistir a preferência do administrador.
 - Remover formulários de gestão detalhada desta página; deixar atalhos para as páginas próprias.
 
 **Concluída quando:** a visão geral resume o sistema e todas as seções têm uma entrada clara na navegação.
@@ -148,4 +162,5 @@ Transformar o painel em uma área administrativa profissional, com uma página d
 - As tabelas de ativações, registros, bloqueios e configurações já existem; várias ainda não têm uma página de gestão própria.
 - A fase 1 separa a visão geral e reduz a lista para as oito licenças recentes.
 - A fase 2 adiciona `/admin/licenses` com busca no servidor, filtros de estado, paginação, criação e ativação/desativação.
+- A fundação multilíngue será iniciada na Fase 1 e aplicada às páginas conforme cada fase for entregue; todas as páginas devem ter `pt-BR` e `en` antes da conclusão do plano.
 - Próxima entrega recomendada: fase 3 — ficha individual da licença em `/admin/licenses/{id}`.
