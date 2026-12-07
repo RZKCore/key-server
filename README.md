@@ -50,6 +50,16 @@ Não use `777`. Se `chmod` retornar `Operation not permitted`, peça à hospedag
 
 ## Atualizações
 
-A atualização automática do próprio Key Server pelo painel ainda não está disponível. As licenças e configurações da instalação ficam no banco e em `.env`; não execute o instalador novamente em uma instalação existente. Antes de substituir arquivos em uma hospedagem de teste, faça backup do banco, de `.env`, `install.lock` e de `releases/`.
+Entre em `/admin`, use **Atualizar Key Server** e envie o ZIP anexado à Release do GitHub. O atualizador valida os caminhos do ZIP, limita o pacote a 100 MB, faz backup dos arquivos que serão substituídos e aplica as migrações pendentes. Os backups ficam em `writable/updates/backups/`.
+
+Na primeira versão que introduz o atualizador, instalações anteriores precisam receber uma única atualização de arquivos por SSH/DirectAdmin. Envie o ZIP para `public_html` e execute o comando abaixo nessa pasta. Ele atualiza o código e as dependências, mantendo `.env`, `install.lock` e `writable/` intactos. Depois dessa atualização inicial, as próximas podem ser feitas pelo painel.
+
+```sh
+unzip -o key-server-v0.1.0-beta.3.zip app public vendor composer.json composer.lock env LICENSE preload.php README.md spark VERSION
+```
+
+O banco, `.env`, `install.lock`, `writable/` e `releases/` são preservados durante a atualização. As atualizações não executam o instalador novamente. Mantenha espaço livre em disco para o pacote temporário e o backup. O PHP precisa poder gravar nos arquivos da aplicação e em `writable/`; se a hospedagem bloquear isso, envie a atualização por SSH ou peça ao suporte para ajustar o proprietário/permissões.
+
+O registro de histórico e as migrações são mantidos em tabelas próprias. Instalações novas já as criam; instalações anteriores recebem as tabelas na primeira atualização.
 
 Ao publicar uma tag `vMAJOR.MINOR.PATCH`, o GitHub Actions monta o ZIP completo de instalação e anexa o arquivo à Release correspondente.

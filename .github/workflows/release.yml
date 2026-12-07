@@ -34,7 +34,8 @@ jobs:
             exit 1
           fi
           package="key-server-v${version}.zip"
-          zip -r "$package" app public vendor writable composer.json composer.lock env LICENSE preload.php README.md spark
+          printf '%s\n' "$GITHUB_REF_NAME" > VERSION
+          zip -r "$package" app public vendor writable composer.json composer.lock env LICENSE preload.php README.md spark VERSION
           echo "PACKAGE=$package" >> "$GITHUB_ENV"
 
       - name: Publish GitHub Release

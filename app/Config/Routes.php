@@ -7,6 +7,7 @@ $routes->get('admin/login', 'Admin::loginForm');
 $routes->post('admin/login', 'Admin::login');
 $routes->get('admin', 'Admin::index');
 $routes->post('admin/logout', 'Admin::logout');
+$routes->post('admin/update', 'Admin::applyUpdate');
 $routes->post('admin/licenses', 'Admin::createLicense');
 $routes->post('admin/licenses/(:num)/status', 'Admin::setLicenseStatus/$1');
 $routes->match(['get', 'post', 'options'], '/', 'LicenseApi::index');

@@ -3,6 +3,7 @@
 namespace App\Controllers;
 
 use CodeIgniter\Controller;
+use App\Libraries\UpdateManager;
 
 class Admin extends Controller
 {
@@ -39,6 +40,9 @@ class Admin extends Controller
         }
 
         $db = db_connect();
+        $updates = $db->tableExists('keyserver_updates')
+            ? $db->table('keyserver_updates')->orderBy('id', 'DESC')->limit(10)->get()->getResultArray()
+            : [];
         return view('admin/dashboard', [
             'username' => session()->get('admin_username'),
             'licenses' => $db->table('licenses')->countAllResults(),
@@ -47,7 +51,34 @@ class Admin extends Controller
             'recentLicenses' => $db->table('licenses')->orderBy('id', 'DESC')->limit(50)->get()->getResultArray(),
             'apiToken' => (string) ($db->table('app_settings')->where('setting_key', 'api_token')->get()->getRow('setting_value') ?? ''),
             'csrf' => csrf_field(),
+            'version' => trim((string) @file_get_contents(ROOTPATH . 'VERSION')) ?: 'desconhecida',
+            'updates' => $updates,
         ]);
+    }
+
+    public function applyUpdate(): \CodeIgniter\HTTP\RedirectResponse
+    {
+        if (!session()->get('admin_id')) return redirect()->to(site_url('admin/login'));
+
+        $upload = $this->request->getFile('package');
+        if ($upload === null) {
+            session()->setFlashdata('admin_error', 'Selecione o pacote ZIP da atualização.');
+            return redirect()->to(site_url('admin'));
+        }
+
+        try {
+            $result = (new UpdateManager())->apply($upload);
+            $message = 'Key Server atualizado para ' . $result['version'] . '. Arquivos substituídos: ' . $result['files'] . '. Backup: ' . $result['backup'] . '.';
+            if ($result['migrations'] !== []) {
+                $message .= ' Migrações: ' . implode(', ', $result['migrations']) . '.';
+            }
+            session()->setFlashdata('admin_message', $message);
+        } catch (\Throwable $exception) {
+            log_message('error', 'Falha na atualização do Key Server: {message}', ['message' => $exception->getMessage()]);
+            session()->setFlashdata('admin_error', $exception->getMessage());
+        }
+
+        return redirect()->to(site_url('admin'));
     }
 
     public function createLicense(): \CodeIgniter\HTTP\RedirectResponse

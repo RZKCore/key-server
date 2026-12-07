@@ -52,6 +52,8 @@ class Installer extends Controller
             $pdo->exec("CREATE TABLE IF NOT EXISTS blocked_targets (id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY, target VARCHAR(255) NOT NULL UNIQUE, reason VARCHAR(255) NOT NULL DEFAULT '', created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci");
             $pdo->exec("CREATE TABLE IF NOT EXISTS admin_users (id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY, username VARCHAR(40) NOT NULL UNIQUE, password_hash VARCHAR(255) NOT NULL, created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci");
             $pdo->exec("CREATE TABLE IF NOT EXISTS app_settings (setting_key VARCHAR(64) PRIMARY KEY, setting_value TEXT NOT NULL, updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci");
+            $pdo->exec("CREATE TABLE IF NOT EXISTS schema_migrations (version VARCHAR(100) NOT NULL PRIMARY KEY, applied_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci");
+            $pdo->exec("CREATE TABLE IF NOT EXISTS keyserver_updates (id BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY, version VARCHAR(64) NOT NULL, files_updated INT UNSIGNED NOT NULL DEFAULT 0, applied_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP, INDEX idx_keyserver_updates_applied(applied_at)) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci");
             $admin = $pdo->prepare('INSERT INTO admin_users (username, password_hash) SELECT ?, ? WHERE NOT EXISTS (SELECT 1 FROM admin_users)');
             $admin->execute([$adminUsername, password_hash($adminPassword, PASSWORD_DEFAULT)]);
             $tokenQuery = $pdo->query("SELECT setting_value FROM app_settings WHERE setting_key = 'api_token'");
@@ -71,7 +73,7 @@ class Installer extends Controller
                 $setting->execute([$settingKey, $settingValue]);
             }
 
-            $env = "CI_ENVIRONMENT = production\napp.baseURL = '" . $baseUrl . "/'\ndatabase.default.hostname = {$host}\ndatabase.default.port = {$port}\ndatabase.default.database = {$database}\ndatabase.default.username = {$username}\ndatabase.default.password = '" . str_replace("'", "\\'", $password) . "'\ndatabase.default.DBDriver = MySQLi\ndatabase.default.charset = utf8mb4\ndatabase.default.DBCollat = utf8mb4_unicode_ci\nkeyserver.adminPasswordHash = '" . password_hash($adminPassword, PASSWORD_DEFAULT) . "'\nkeyserver.apiToken = '" . bin2hex(random_bytes(32)) . "'\n";
+            $env = "CI_ENVIRONMENT = production\napp.baseURL = '" . $baseUrl . "/'\ndatabase.default.hostname = {$host}\ndatabase.default.port = {$port}\ndatabase.default.database = {$database}\ndatabase.default.username = {$username}\ndatabase.default.password = '" . str_replace("'", "\\'", $password) . "'\ndatabase.default.DBDriver = MySQLi\ndatabase.default.charset = utf8mb4\ndatabase.default.DBCollat = utf8mb4_unicode_ci\nkeyserver.adminPasswordHash = '" . password_hash($adminPassword, PASSWORD_DEFAULT) . "'\nkeyserver.apiToken = '" . $apiToken . "'\n";
             if (file_put_contents(ROOTPATH . '.env', $env, LOCK_EX) === false) {
                 throw new \RuntimeException('Não foi possível salvar a configuração. Dê permissão de gravação à pasta da aplicação durante a instalação.');
             }
