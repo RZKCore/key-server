@@ -340,6 +340,117 @@ class Admin extends Controller
         return $builder;
     }
 
+    public function blockedTargets(): string|\CodeIgniter\HTTP\RedirectResponse
+    {
+        if (! session()->get('admin_id')) {
+            return redirect()->to(site_url('admin/login'));
+        }
+
+        $db = db_connect();
+        $rawQuery = $this->request->getGet('q');
+        $query = is_string($rawQuery) ? mb_substr(trim($rawQuery), 0, 255) : '';
+        $builder = $db->table('blocked_targets');
+        if ($query !== '') {
+            $builder->groupStart()->like('target', $query)->orLike('reason', $query)->groupEnd();
+        }
+        $perPage = 25;
+        $count = $builder->countAllResults(false);
+        $totalPages = max(1, (int) ceil($count / $perPage));
+        $rawPage = filter_var($this->request->getGet('page'), FILTER_VALIDATE_INT);
+        $page = min(max(1, $rawPage === false ? 1 : $rawPage), $totalPages);
+        $targets = $builder->orderBy('created_at', 'DESC')->limit($perPage, ($page - 1) * $perPage)->get()->getResultArray();
+
+        $pageLinks = [];
+        for ($number = max(1, $page - 2); $number <= min($totalPages, $page + 2); $number++) {
+            $params = array_filter(['q' => $query, 'page' => $number], static fn ($value): bool => $value !== '' && $value !== null);
+            $pageLinks[] = ['number' => $number, 'url' => site_url('admin/blocked-targets') . '?' . http_build_query($params)];
+        }
+        $previousParams = array_filter(['q' => $query, 'page' => max(1, $page - 1)], static fn ($value): bool => $value !== '' && $value !== null);
+        $nextParams = array_filter(['q' => $query, 'page' => min($totalPages, $page + 1)], static fn ($value): bool => $value !== '' && $value !== null);
+
+        return view('admin/blocked_targets', [
+            'username' => session()->get('admin_username'),
+            'targets' => $targets,
+            'query' => $query,
+            'count' => $count,
+            'page' => $page,
+            'totalPages' => $totalPages,
+            'pageLinks' => $pageLinks,
+            'previousUrl' => site_url('admin/blocked-targets') . '?' . http_build_query($previousParams),
+            'nextUrl' => site_url('admin/blocked-targets') . '?' . http_build_query($nextParams),
+            'start' => $count === 0 ? 0 : (($page - 1) * $perPage) + 1,
+            'end' => min($page * $perPage, $count),
+            'csrf' => csrf_field(),
+            'version' => trim((string) @file_get_contents(ROOTPATH . 'VERSION')) ?: 'desconhecida',
+        ]);
+    }
+
+    public function createBlockedTarget(): \CodeIgniter\HTTP\RedirectResponse
+    {
+        if (! session()->get('admin_id')) {
+            return redirect()->to(site_url('admin/login'));
+        }
+
+        $rawTarget = trim((string) $this->request->getPost('target'));
+        $target = $this->normalizeBlockedTarget($rawTarget);
+        $reason = trim((string) $this->request->getPost('reason'));
+        if ($target === null || mb_strlen($reason) > 255) {
+            session()->setFlashdata('admin_error', 'Informe um domínio, endereço IP ou URL HTTP/HTTPS válido e um motivo de até 255 caracteres.');
+            return redirect()->to(site_url('admin/blocked-targets'));
+        }
+
+        try {
+            db_connect()->table('blocked_targets')->insert(['target' => $target, 'reason' => $reason]);
+            session()->setFlashdata('admin_message', 'Bloqueio adicionado. As próximas chamadas desse site ou IP serão recusadas pela API.');
+        } catch (\Throwable $exception) {
+            log_message('warning', 'Não foi possível adicionar o bloqueio {target}: {message}', ['target' => $target, 'message' => $exception->getMessage()]);
+            session()->setFlashdata('admin_error', 'Esse domínio ou endereço já está bloqueado, ou não pôde ser salvo.');
+        }
+        return redirect()->to(site_url('admin/blocked-targets'));
+    }
+
+    public function removeBlockedTarget(int $id): \CodeIgniter\HTTP\RedirectResponse
+    {
+        if (! session()->get('admin_id')) {
+            return redirect()->to(site_url('admin/login'));
+        }
+
+        $db = db_connect();
+        $target = $db->table('blocked_targets')->where('id', $id)->get()->getRowArray();
+        if (! $target) {
+            session()->setFlashdata('admin_error', 'O bloqueio não foi encontrado; a lista foi atualizada.');
+        } else {
+            $db->table('blocked_targets')->where('id', $id)->delete();
+            session()->setFlashdata('admin_message', 'Bloqueio removido. A API poderá aceitar novas chamadas desse alvo conforme a licença.');
+        }
+
+        $query = $this->request->getPost('q');
+        $query = is_string($query) ? mb_substr(trim($query), 0, 255) : '';
+        return redirect()->to(site_url('admin/blocked-targets') . ($query !== '' ? '?' . http_build_query(['q' => $query]) : ''));
+    }
+
+    private function normalizeBlockedTarget(string $value): ?string
+    {
+        if ($value === '' || strlen($value) > 2048) return null;
+        $value = trim($value);
+        if (filter_var($value, FILTER_VALIDATE_IP) !== false) {
+            return filter_var($value, FILTER_VALIDATE_IP, FILTER_FLAG_IPV6) ? '[' . strtolower($value) . ']' : $value;
+        }
+
+        $hasScheme = preg_match('~^[A-Za-z][A-Za-z0-9+.-]*://~', $value) === 1;
+        if ($hasScheme && ! preg_match('~^https?://~i', $value)) return null;
+        $parts = parse_url($hasScheme ? $value : '//' . $value);
+        if (! is_array($parts) || empty($parts['host']) || isset($parts['user']) || isset($parts['pass'])) return null;
+        $host = strtolower(rtrim(trim((string) $parts['host'], '[]'), '.'));
+        $isIp = filter_var($host, FILTER_VALIDATE_IP) !== false;
+        $isDomain = preg_match('/^(?=.{1,253}$)(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?)(?:\.(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?))*$/D', $host) === 1;
+        if (! $isIp && ! $isDomain) return null;
+        if (isset($parts['port']) && ((int) $parts['port'] < 1 || (int) $parts['port'] > 65535)) return null;
+        $normalized = filter_var($host, FILTER_VALIDATE_IP, FILTER_FLAG_IPV6) ? '[' . $host . ']' : $host;
+        if (isset($parts['port'])) $normalized .= ':' . (int) $parts['port'];
+        return strlen($normalized) <= 255 ? $normalized : null;
+    }
+
     public function licenseDetail(int $id): string|\CodeIgniter\HTTP\RedirectResponse
     {
         if (! session()->get('admin_id')) {

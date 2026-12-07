@@ -36,7 +36,9 @@ class LicenseApi extends Controller
 
         $db = db_connect();
         try {
-            $blocked = $db->table('blocked_targets')->groupStart()->where('target', $site)->orWhere('target', $this->request->getIPAddress())->groupEnd()->countAllResults();
+            $requestIp = $this->request->getIPAddress();
+            $bracketedIp = filter_var($requestIp, FILTER_VALIDATE_IP, FILTER_FLAG_IPV6) ? '[' . $requestIp . ']' : $requestIp;
+            $blocked = $db->table('blocked_targets')->groupStart()->where('target', $site)->orWhere('target', $requestIp)->orWhere('target', $bracketedIp)->groupEnd()->countAllResults();
             if ($blocked > 0) {
                 $this->logAction($key ?: 'blocked', $action ?: 'blocked', $site, 'blocked');
                 return $this->json(['license' => 'invalid', 'error' => 'blocked'], 403);
