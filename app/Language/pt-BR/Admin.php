@@ -36,6 +36,9 @@ return [
         'activityTitle' => 'Atividade recente da API', 'activityDescription' => 'As últimas solicitações de licença recebidas pelo servidor.',
         'activityDate' => 'Data', 'activityAction' => 'Ação', 'activityKey' => 'Chave da licença', 'activityDomain' => 'Domínio', 'activityResult' => 'Resultado',
         'openActivity' => 'Abrir registros', 'noActivity' => 'Nenhuma atividade recente', 'noActivityDescription' => 'As chamadas da API aparecerão aqui quando o servidor recebê-las.',
+        'expiringSoon' => 'Vencem em breve', 'expiryWindow' => 'Vencem nos próximos 30 dias',
+        'renewalAlert' => '{0} licenças vencem nos próximos 30 dias.', 'noRenewalAlert' => 'Nenhuma licença vence nos próximos 30 dias.',
+        'reviewExpiring' => 'Revisar licenças a vencer', 'today' => 'Hoje', 'quickAccess' => 'Acesso rápido', 'installed' => 'Instalada',
     ],
     'login' => [
         'adminArea' => 'Área administrativa', 'heroTitle' => 'Controle claro.<br>Licenças em ordem.',

@@ -47,6 +47,7 @@ class Admin extends Controller
 
         $db = db_connect();
         $today = date('Y-m-d H:i:s');
+        $expiryWindow = date('Y-m-d H:i:s', strtotime('+30 days'));
         $updates = $db->tableExists('keyserver_updates')
             ? $db->table('keyserver_updates')->orderBy('id', 'DESC')->limit(10)->get()->getResultArray()
             : [];
@@ -57,6 +58,7 @@ class Admin extends Controller
             'username' => session()->get('admin_username'),
             'licenses' => $db->table('licenses')->countAllResults(),
             'active' => $db->table('licenses')->where('status', 'valid')->groupStart()->where('expires_at', null)->orWhere('expires_at >=', $today)->groupEnd()->countAllResults(),
+            'expiring' => $db->table('licenses')->where('status', 'valid')->where('expires_at >', $today)->where('expires_at <=', $expiryWindow)->countAllResults(),
             'sites' => $db->table('license_sites')->countAllResults(),
             'recentLicenses' => $db->table('licenses')->orderBy('id', 'DESC')->limit(8)->get()->getResultArray(),
             'csrf' => csrf_field(),

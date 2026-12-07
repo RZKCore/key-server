@@ -36,6 +36,9 @@ return [
         'activityTitle' => 'Recent API activity', 'activityDescription' => 'The latest license requests received by the server.',
         'activityDate' => 'Date', 'activityAction' => 'Action', 'activityKey' => 'License key', 'activityDomain' => 'Domain', 'activityResult' => 'Result',
         'openActivity' => 'Open activity log', 'noActivity' => 'No recent activity', 'noActivityDescription' => 'API requests will appear here when the server receives them.',
+        'expiringSoon' => 'Expiring soon', 'expiryWindow' => 'Expires within 30 days',
+        'renewalAlert' => '{0} licenses expire within the next 30 days.', 'noRenewalAlert' => 'No licenses are due to expire in the next 30 days.',
+        'reviewExpiring' => 'Review expiring licenses', 'today' => 'Today', 'quickAccess' => 'Quick access', 'installed' => 'Installed',
     ],
     'login' => [
         'adminArea' => 'Admin area', 'heroTitle' => 'Clear controls.<br>Licenses in order.',
