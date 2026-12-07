@@ -73,14 +73,28 @@ class Admin extends Controller
         if (! in_array($status, ['', 'valid', 'expired', 'disabled', 'inactive'], true)) {
             $status = '';
         }
+        $validity = (string) $this->request->getGet('validity');
+        if (! in_array($validity, ['', 'lifetime', 'dated', 'expiring'], true)) {
+            $validity = '';
+        }
+        $limitFilter = (string) $this->request->getGet('limit_filter');
+        if (! in_array($limitFilter, ['', 'limited', 'unlimited'], true)) {
+            $limitFilter = '';
+        }
+        $sort = (string) $this->request->getGet('sort');
+        $sorts = ['newest' => ['id', 'DESC'], 'oldest' => ['id', 'ASC'], 'expiry_asc' => ['expires_at', 'ASC'], 'expiry_desc' => ['expires_at', 'DESC'], 'customer' => ['customer_name', 'ASC'], 'limit' => ['license_limit', 'ASC']];
+        if (! isset($sorts[$sort])) {
+            $sort = 'newest';
+        }
         $perPage = 20;
         $now = date('Y-m-d H:i:s');
 
-        $count = $this->filterLicenseQuery($db->table('licenses'), $query, $status, $now)->countAllResults();
+        $count = $this->filterLicenseQuery($db->table('licenses'), $query, $status, $validity, $limitFilter, $now)->countAllResults();
         $totalPages = max(1, (int) ceil($count / $perPage));
         $rawPage = filter_var($this->request->getGet('page'), FILTER_VALIDATE_INT);
         $page = min(max(1, $rawPage === false ? 1 : $rawPage), $totalPages);
-        $licenses = $this->filterLicenseQuery($db->table('licenses'), $query, $status, $now)
+        $licenses = $this->filterLicenseQuery($db->table('licenses'), $query, $status, $validity, $limitFilter, $now)
+            ->orderBy($sorts[$sort][0], $sorts[$sort][1])
             ->orderBy('id', 'DESC')
             ->limit($perPage, ($page - 1) * $perPage)
             ->get()
@@ -95,11 +109,12 @@ class Admin extends Controller
 
         $pageLinks = [];
         for ($number = max(1, $page - 2); $number <= min($totalPages, $page + 2); $number++) {
-            $params = array_filter(['q' => $query, 'status' => $status, 'page' => $number], static fn ($value): bool => $value !== '' && $value !== null);
+            $params = array_filter(['q' => $query, 'status' => $status, 'validity' => $validity, 'limit_filter' => $limitFilter, 'sort' => $sort, 'page' => $number], static fn ($value): bool => $value !== '' && $value !== null);
             $pageLinks[] = ['number' => $number, 'url' => site_url('admin/licenses') . '?' . http_build_query($params)];
         }
-        $previousParams = array_filter(['q' => $query, 'status' => $status, 'page' => max(1, $page - 1)], static fn ($value): bool => $value !== '' && $value !== null);
-        $nextParams = array_filter(['q' => $query, 'status' => $status, 'page' => min($totalPages, $page + 1)], static fn ($value): bool => $value !== '' && $value !== null);
+        $previousParams = array_filter(['q' => $query, 'status' => $status, 'validity' => $validity, 'limit_filter' => $limitFilter, 'sort' => $sort, 'page' => max(1, $page - 1)], static fn ($value): bool => $value !== '' && $value !== null);
+        $nextParams = array_filter(['q' => $query, 'status' => $status, 'validity' => $validity, 'limit_filter' => $limitFilter, 'sort' => $sort, 'page' => min($totalPages, $page + 1)], static fn ($value): bool => $value !== '' && $value !== null);
+        $exportParams = array_filter(['q' => $query, 'status' => $status, 'validity' => $validity, 'limit_filter' => $limitFilter, 'sort' => $sort], static fn ($value): bool => $value !== '' && $value !== null);
 
         return view('admin/licenses', [
             'username' => session()->get('admin_username'),
@@ -114,6 +129,10 @@ class Admin extends Controller
             'end' => min($page * $perPage, $count),
             'query' => $query,
             'statusFilter' => $status,
+            'validityFilter' => $validity,
+            'limitFilter' => $limitFilter,
+            'sortFilter' => $sort,
+            'exportUrl' => site_url('admin/licenses/export') . ($exportParams ? '?' . http_build_query($exportParams) : ''),
             'version' => trim((string) @file_get_contents(ROOTPATH . 'VERSION')) ?: 'desconhecida',
             'csrf' => csrf_field(),
         ]);
@@ -211,7 +230,45 @@ class Admin extends Controller
         return redirect()->to(site_url('admin/licenses/' . $id));
     }
 
-    private function filterLicenseQuery(BaseBuilder $builder, string $query, string $status, string $now): BaseBuilder
+    public function exportLicenses(): \CodeIgniter\HTTP\ResponseInterface|\CodeIgniter\HTTP\RedirectResponse
+    {
+        if (! session()->get('admin_id')) {
+            return redirect()->to(site_url('admin/login'));
+        }
+
+        $query = $this->request->getGet('q');
+        $query = is_string($query) ? mb_substr(trim($query), 0, 128) : '';
+        $status = (string) $this->request->getGet('status');
+        if (! in_array($status, ['', 'valid', 'expired', 'disabled', 'inactive'], true)) $status = '';
+        $validity = (string) $this->request->getGet('validity');
+        if (! in_array($validity, ['', 'lifetime', 'dated', 'expiring'], true)) $validity = '';
+        $limitFilter = (string) $this->request->getGet('limit_filter');
+        if (! in_array($limitFilter, ['', 'limited', 'unlimited'], true)) $limitFilter = '';
+        $sort = (string) $this->request->getGet('sort');
+        $sorts = ['newest' => ['id', 'DESC'], 'oldest' => ['id', 'ASC'], 'expiry_asc' => ['expires_at', 'ASC'], 'expiry_desc' => ['expires_at', 'DESC'], 'customer' => ['customer_name', 'ASC'], 'limit' => ['license_limit', 'ASC']];
+        if (! isset($sorts[$sort])) $sort = 'newest';
+
+        $now = date('Y-m-d H:i:s');
+        $rows = $this->filterLicenseQuery(db_connect()->table('licenses'), $query, $status, $validity, $limitFilter, $now)
+            ->orderBy($sorts[$sort][0], $sorts[$sort][1])->orderBy('id', 'DESC')->get()->getResultArray();
+        $stream = fopen('php://temp', 'r+');
+        fwrite($stream, "\xEF\xBB\xBF");
+        fputcsv($stream, ['ID', 'Chave', 'Cliente', 'E-mail', 'Estado', 'Limite de sites', 'Validade', 'Pagamento', 'Criada em']);
+        foreach ($rows as $row) {
+            $values = [(string) $row['id'], $row['license_key'], $row['customer_name'], $row['customer_email'], $row['status'], (string) $row['license_limit'], $row['expires_at'] ?? 'Vitalícia', $row['payment_id'], $row['created_at']];
+            foreach ($values as &$value) {
+                if (preg_match('/^[\\s]*[=+@-]/u', $value)) $value = "'" . $value;
+            }
+            unset($value);
+            fputcsv($stream, $values);
+        }
+        rewind($stream);
+        $csv = stream_get_contents($stream);
+        fclose($stream);
+        return $this->response->download('licencas-' . date('Y-m-d') . '.csv', $csv, true)->setHeader('Content-Type', 'text/csv; charset=UTF-8');
+    }
+
+    private function filterLicenseQuery(BaseBuilder $builder, string $query, string $status, string $validity, string $limitFilter, string $now): BaseBuilder
     {
         if ($query !== '') {
             $builder->groupStart()
@@ -231,6 +288,20 @@ class Admin extends Controller
                 ->groupEnd();
         } elseif ($status !== '') {
             $builder->where('status', $status);
+        }
+
+        if ($validity === 'lifetime') {
+            $builder->where('expires_at', null);
+        } elseif ($validity === 'dated') {
+            $builder->where('expires_at IS NOT NULL', null, false);
+        } elseif ($validity === 'expiring') {
+            $builder->where('expires_at >=', $now)->where('expires_at <=', date('Y-m-d H:i:s', strtotime('+30 days')));
+        }
+
+        if ($limitFilter === 'unlimited') {
+            $builder->where('license_limit', 0);
+        } elseif ($limitFilter === 'limited') {
+            $builder->where('license_limit >', 0);
         }
 
         return $builder;

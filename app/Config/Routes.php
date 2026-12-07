@@ -7,6 +7,7 @@ $routes->get('admin/login', 'Admin::loginForm');
 $routes->post('admin/login', 'Admin::login');
 $routes->get('admin', 'Admin::index');
 $routes->get('admin/licenses/(:num)', 'Admin::licenseDetail/$1');
+$routes->get('admin/licenses/export', 'Admin::exportLicenses');
 $routes->get('admin/licenses', 'Admin::licenses');
 $routes->post('admin/licenses/(:num)/edit', 'Admin::updateLicense/$1');
 $routes->post('admin/licenses/(:num)/renew', 'Admin::renewLicense/$1');
