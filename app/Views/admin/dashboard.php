@@ -19,6 +19,7 @@ $statusLabels = ['valid' => 'Válida', 'disabled' => 'Desativada', 'inactive' =>
   <nav class="nav">
     <a class="active" href="<?= site_url('admin') ?>"><span class="nav-icon">◫</span>Visão geral</a>
     <a href="<?= site_url('admin/licenses') ?>"><span class="nav-icon">▤</span>Licenças</a>
+    <a href="<?= site_url('admin/activations') ?>"><span class="nav-icon">◎</span>Ativações</a>
     <a href="<?= site_url('admin/updates') ?>"><span class="nav-icon">↻</span>Atualizações</a>
     <a href="#integracao"><span class="nav-icon">⌘</span>Integração API</a>
   </nav>

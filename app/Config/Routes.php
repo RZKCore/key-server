@@ -6,6 +6,8 @@ use CodeIgniter\Router\RouteCollection;
 $routes->get('admin/login', 'Admin::loginForm');
 $routes->post('admin/login', 'Admin::login');
 $routes->get('admin', 'Admin::index');
+$routes->get('admin/activations', 'Admin::activations');
+$routes->post('admin/activations/(:num)/remove', 'Admin::removeActivation/$1');
 $routes->get('admin/licenses/(:num)', 'Admin::licenseDetail/$1');
 $routes->get('admin/licenses/export', 'Admin::exportLicenses');
 $routes->get('admin/licenses', 'Admin::licenses');

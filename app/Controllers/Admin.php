@@ -138,6 +138,109 @@ class Admin extends Controller
         ]);
     }
 
+    public function activations(): string|\CodeIgniter\HTTP\RedirectResponse
+    {
+        if (! session()->get('admin_id')) {
+            return redirect()->to(site_url('admin/login'));
+        }
+
+        $db = db_connect();
+        $rawQuery = $this->request->getGet('q');
+        $query = is_string($rawQuery) ? mb_substr(trim($rawQuery), 0, 128) : '';
+        $perPage = 25;
+        $builder = $db->table('license_sites ls')
+            ->select('ls.id AS activation_id, ls.license_id, ls.site_url, ls.activated_at, l.license_key, l.customer_name, l.customer_email, l.license_limit')
+            ->join('licenses l', 'l.id = ls.license_id');
+        if ($query !== '') {
+            $builder->groupStart()
+                ->like('ls.site_url', $query)
+                ->orLike('l.license_key', $query)
+                ->orLike('l.customer_name', $query)
+                ->orLike('l.customer_email', $query)
+                ->groupEnd();
+        }
+
+        $count = $builder->countAllResults(false);
+        $totalPages = max(1, (int) ceil($count / $perPage));
+        $rawPage = filter_var($this->request->getGet('page'), FILTER_VALIDATE_INT);
+        $page = min(max(1, $rawPage === false ? 1 : $rawPage), $totalPages);
+        $activations = $builder->orderBy('ls.activated_at', 'DESC')
+            ->limit($perPage, ($page - 1) * $perPage)->get()->getResultArray();
+
+        $counts = [];
+        $licenseIds = array_values(array_unique(array_map(static fn (array $row): int => (int) $row['license_id'], $activations)));
+        if ($licenseIds !== []) {
+            $countRows = $db->table('license_sites')->select('license_id, COUNT(*) AS site_count')
+                ->whereIn('license_id', $licenseIds)->groupBy('license_id')->get()->getResultArray();
+            foreach ($countRows as $countRow) {
+                $counts[(int) $countRow['license_id']] = (int) $countRow['site_count'];
+            }
+        }
+        foreach ($activations as &$activation) {
+            $activation['site_count'] = $counts[(int) $activation['license_id']] ?? 0;
+        }
+        unset($activation);
+
+        $pageLinks = [];
+        for ($number = max(1, $page - 2); $number <= min($totalPages, $page + 2); $number++) {
+            $params = array_filter(['q' => $query, 'page' => $number], static fn ($value): bool => $value !== '' && $value !== null);
+            $pageLinks[] = ['number' => $number, 'url' => site_url('admin/activations') . '?' . http_build_query($params)];
+        }
+        $previousParams = array_filter(['q' => $query, 'page' => max(1, $page - 1)], static fn ($value): bool => $value !== '' && $value !== null);
+        $nextParams = array_filter(['q' => $query, 'page' => min($totalPages, $page + 1)], static fn ($value): bool => $value !== '' && $value !== null);
+
+        return view('admin/activations', [
+            'username' => session()->get('admin_username'),
+            'activations' => $activations,
+            'count' => $count,
+            'query' => $query,
+            'page' => $page,
+            'totalPages' => $totalPages,
+            'pageLinks' => $pageLinks,
+            'previousUrl' => site_url('admin/activations') . '?' . http_build_query($previousParams),
+            'nextUrl' => site_url('admin/activations') . '?' . http_build_query($nextParams),
+            'start' => $count === 0 ? 0 : (($page - 1) * $perPage) + 1,
+            'end' => min($page * $perPage, $count),
+            'csrf' => csrf_field(),
+            'version' => trim((string) @file_get_contents(ROOTPATH . 'VERSION')) ?: 'desconhecida',
+        ]);
+    }
+
+    public function removeActivation(int $id): \CodeIgniter\HTTP\RedirectResponse
+    {
+        if (! session()->get('admin_id')) {
+            return redirect()->to(site_url('admin/login'));
+        }
+
+        $db = db_connect();
+        $activation = $db->table('license_sites ls')
+            ->select('ls.id, ls.license_id, ls.site_url, l.license_key')
+            ->join('licenses l', 'l.id = ls.license_id')
+            ->where('ls.id', $id)->get()->getRowArray();
+        if (! $activation) {
+            session()->setFlashdata('admin_error', 'A ativação não foi encontrada; a lista foi atualizada.');
+            return redirect()->to(site_url('admin/activations'));
+        }
+
+        $db->table('license_sites')->where('id', $id)->delete();
+        try {
+            $db->table('license_logs')->insert([
+                'license_key' => $activation['license_key'],
+                'action' => 'admin_deactivate',
+                'site_url' => $activation['site_url'],
+                'ip_address' => substr($this->request->getIPAddress(), 0, 45),
+                'status' => 'removed_by_admin',
+            ]);
+        } catch (\Throwable $exception) {
+            log_message('warning', 'Ativação removida, mas não foi possível registrar a auditoria: {message}', ['message' => $exception->getMessage()]);
+        }
+
+        session()->setFlashdata('admin_message', 'Ativação removida; o site liberado já não consome o limite da licença.');
+        $query = $this->request->getPost('q');
+        $query = is_string($query) ? mb_substr(trim($query), 0, 128) : '';
+        return redirect()->to(site_url('admin/activations') . ($query !== '' ? '?' . http_build_query(['q' => $query]) : ''));
+    }
+
     public function licenseDetail(int $id): string|\CodeIgniter\HTTP\RedirectResponse
     {
         if (! session()->get('admin_id')) {
