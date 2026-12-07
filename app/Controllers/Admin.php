@@ -31,7 +31,11 @@ class Admin extends Controller
         }
 
         session()->regenerate(true);
-        session()->set(['admin_id' => (int) $user['id'], 'admin_username' => $user['username']]);
+        session()->set([
+            'admin_id' => (int) $user['id'],
+            'admin_username' => $user['username'],
+            'admin_locale' => in_array($user['locale'] ?? 'pt-BR', ['pt-BR', 'en'], true) ? ($user['locale'] ?? 'pt-BR') : 'pt-BR',
+        ]);
         return redirect()->to(site_url('admin'));
     }
 
@@ -588,6 +592,16 @@ class Admin extends Controller
                 $db->table('admin_users')->where('id', $id)->update(['active' => $active ? 0 : 1]);
                 session()->setFlashdata('admin_message', $active ? 'Administrador desativado.' : 'Administrador reativado.');
             }
+        } elseif ($action === 'locale') {
+            $locale = (string) $this->request->getPost('locale');
+            if ((int) $id !== (int) session()->get('admin_id') || ! in_array($locale, ['pt-BR', 'en'], true)) {
+                session()->setFlashdata('admin_error', 'Idioma ou conta selecionada inválida.');
+            } else {
+                $db->table('admin_users')->where('id', $id)->update(['locale' => $locale]);
+                session()->set('admin_locale', $locale);
+                service('language')->setLocale($locale);
+                session()->setFlashdata('admin_message', 'Preferência de idioma salva.');
+            }
         } else {
             session()->setFlashdata('admin_error', 'Ação inválida.');
         }
@@ -1033,11 +1047,15 @@ class Admin extends Controller
             return false;
         }
 
-        $admin = db_connect()->table('admin_users')->select('active')->where('id', $id)->get()->getRowArray();
+        $admin = db_connect()->table('admin_users')->select('active, locale')->where('id', $id)->get()->getRowArray();
         if (! $admin || (int) ($admin['active'] ?? 1) !== 1) {
             session()->destroy();
             return false;
         }
+
+        $locale = in_array($admin['locale'] ?? 'pt-BR', ['pt-BR', 'en'], true) ? ($admin['locale'] ?? 'pt-BR') : 'pt-BR';
+        session()->set('admin_locale', $locale);
+        service('language')->setLocale($locale);
 
         return true;
     }

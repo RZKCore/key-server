@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="pt-BR">
+<html lang="<?= esc(session()->get('admin_locale') ?? 'pt-BR') ?>">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -16,7 +16,7 @@
 <aside class="sidebar" aria-label="Navegação principal">
   <div class="brand"><div class="brand-mark">KS</div><div><div class="brand-name">Key Server</div><span class="brand-caption">Administração</span></div></div>
   <div class="nav-label">Workspace</div>
-  <nav class="nav"><a href="<?= site_url('admin') ?>"><span class="nav-icon">◫</span>Visão geral</a><a href="<?= site_url('admin/licenses') ?>"><span class="nav-icon">▤</span>Licenças</a><a href="<?= site_url('admin/activations') ?>"><span class="nav-icon">◎</span>Ativações</a><a href="<?= site_url('admin/logs') ?>"><span class="nav-icon">≡</span>Registros</a><a href="<?= site_url('admin/blocked-targets') ?>"><span class="nav-icon">⊘</span>Bloqueios</a><a href="<?= site_url('admin/theme') ?>"><span class="nav-icon">◈</span>Versões Dooplay</a><a href="<?= site_url('admin/integrations') ?>"><span class="nav-icon">⌘</span>API e integrações</a><a href="<?= site_url('admin/updates') ?>"><span class="nav-icon">↻</span>Atualizações</a><a class="active" href="<?= site_url('admin/settings') ?>"><span class="nav-icon">⚙</span>Configurações</a></nav>
+  <nav class="nav"><a href="<?= site_url('admin') ?>"><span class="nav-icon">◫</span><?= lang('Admin.navigation.overview') ?></a><a href="<?= site_url('admin/licenses') ?>"><span class="nav-icon">▤</span><?= lang('Admin.navigation.licenses') ?></a><a href="<?= site_url('admin/activations') ?>"><span class="nav-icon">◎</span><?= lang('Admin.navigation.activations') ?></a><a href="<?= site_url('admin/logs') ?>"><span class="nav-icon">≡</span><?= lang('Admin.navigation.logs') ?></a><a href="<?= site_url('admin/blocked-targets') ?>"><span class="nav-icon">⊘</span><?= lang('Admin.navigation.blocked') ?></a><a href="<?= site_url('admin/theme') ?>"><span class="nav-icon">◈</span><?= lang('Admin.navigation.theme') ?></a><a href="<?= site_url('admin/integrations') ?>"><span class="nav-icon">⌘</span><?= lang('Admin.navigation.integrations') ?></a><a href="<?= site_url('admin/updates') ?>"><span class="nav-icon">↻</span><?= lang('Admin.navigation.updates') ?></a><a class="active" href="<?= site_url('admin/settings') ?>"><span class="nav-icon">⚙</span><?= lang('Admin.navigation.settings') ?></a></nav>
   <div class="sidebar-bottom"><strong>Key Server</strong>Usuários e informações operacionais.</div>
 </aside>
 <main class="main">
@@ -26,6 +26,7 @@
   <?php if (session()->getFlashdata('admin_error')): ?><div class="notice notice-error" role="alert"><span class="notice-icon">!</span><span><?= esc(session()->getFlashdata('admin_error')) ?></span></div><?php endif ?>
   <div class="settings-grid">
     <div class="settings-stack">
+      <section class="panel"><div class="panel-head"><div><div class="section-kicker">Preferências</div><h2 class="panel-title"><?= lang('Admin.language') ?></h2><p class="panel-description">A preferência acompanha sua conta administrativa quando você entrar novamente.</p></div></div><form class="settings-form" style="grid-template-columns:minmax(180px,1fr) auto" method="post" action="<?= site_url('admin/settings/admins/' . session()->get('admin_id')) ?>"><?= $csrf ?><input type="hidden" name="action" value="locale"><label><?= lang('Admin.language') ?><select name="locale"><option value="pt-BR" <?= (session()->get('admin_locale') ?? 'pt-BR') === 'pt-BR' ? 'selected' : '' ?>><?= lang('Admin.portuguese') ?></option><option value="en" <?= session()->get('admin_locale') === 'en' ? 'selected' : '' ?>><?= lang('Admin.english') ?></option></select></label><button class="primary" type="submit"><?= lang('Admin.saveLanguage') ?></button></form></section>
       <section class="panel"><div class="panel-head"><div><div class="section-kicker">Acesso ao painel</div><h2 class="panel-title">Administradores</h2><p class="panel-description">As senhas são armazenadas com hash. Use senhas com pelo menos 12 caracteres.</p></div></div>
         <form class="settings-form" method="post" action="<?= site_url('admin/settings/admins') ?>"><?= $csrf ?><label>Usuário<input name="username" required minlength="3" maxlength="40" pattern="[A-Za-z0-9_.-]+" autocomplete="off"></label><label>Senha inicial<input type="password" name="password" required minlength="12" autocomplete="new-password"></label><button class="primary" type="submit">Adicionar administrador</button></form>
         <div class="table-scroll" style="margin-top:16px"><table class="data-table admin-table"><thead><tr><th>Usuário</th><th>Criado em</th><th>Estado</th><th>Ações</th></tr></thead><tbody>

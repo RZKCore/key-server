@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="pt-BR">
+<html lang="<?= esc(session()->get('admin_locale') ?? 'pt-BR') ?>">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -19,7 +19,7 @@ $statusLabels = ['valid' => 'Válida', 'disabled' => 'Desativada', 'inactive' =>
 <aside class="sidebar" aria-label="Navegação principal">
   <div class="brand"><div class="brand-mark">KS</div><div><div class="brand-name">Key Server</div><span class="brand-caption">Administração</span></div></div>
   <div class="nav-label">Workspace</div>
-  <nav class="nav"><a href="<?= site_url('admin') ?>"><span class="nav-icon">◫</span>Visão geral</a><a class="active" href="<?= site_url('admin/licenses') ?>"><span class="nav-icon">▤</span>Licenças</a><a href="<?= site_url('admin/activations') ?>"><span class="nav-icon">◎</span>Ativações</a><a href="<?= site_url('admin/logs') ?>"><span class="nav-icon">≡</span>Registros</a><a href="<?= site_url('admin/blocked-targets') ?>"><span class="nav-icon">⊘</span>Bloqueios</a><a href="<?= site_url('admin/theme') ?>"><span class="nav-icon">◈</span>Versões Dooplay</a><a href="<?= site_url('admin/integrations') ?>"><span class="nav-icon">⌘</span>API e integrações</a><a href="<?= site_url('admin/updates') ?>"><span class="nav-icon">↻</span>Atualizações</a><a href="<?= site_url('admin/settings') ?>"><span class="nav-icon">⚙</span>Configurações</a>
+  <nav class="nav"><a href="<?= site_url('admin') ?>"><span class="nav-icon">◫</span><?= lang('Admin.navigation.overview') ?></a><a class="active" href="<?= site_url('admin/licenses') ?>"><span class="nav-icon">▤</span><?= lang('Admin.navigation.licenses') ?></a><a href="<?= site_url('admin/activations') ?>"><span class="nav-icon">◎</span><?= lang('Admin.navigation.activations') ?></a><a href="<?= site_url('admin/logs') ?>"><span class="nav-icon">≡</span><?= lang('Admin.navigation.logs') ?></a><a href="<?= site_url('admin/blocked-targets') ?>"><span class="nav-icon">⊘</span><?= lang('Admin.navigation.blocked') ?></a><a href="<?= site_url('admin/theme') ?>"><span class="nav-icon">◈</span><?= lang('Admin.navigation.theme') ?></a><a href="<?= site_url('admin/integrations') ?>"><span class="nav-icon">⌘</span><?= lang('Admin.navigation.integrations') ?></a><a href="<?= site_url('admin/updates') ?>"><span class="nav-icon">↻</span><?= lang('Admin.navigation.updates') ?></a><a href="<?= site_url('admin/settings') ?>"><span class="nav-icon">⚙</span><?= lang('Admin.navigation.settings') ?></a>
 </nav>
   <div class="sidebar-bottom"><strong>Key Server</strong>Gerencie licenças e versões do seu servidor.</div>
 </aside>
@@ -54,7 +54,7 @@ $statusLabels = ['valid' => 'Válida', 'disabled' => 'Desativada', 'inactive' =>
     <?php endforeach ?>
     <?php if (! $licenses): ?><tr><td colspan="5" class="empty-state"><strong>Nenhuma licença encontrada</strong><?= $query !== '' || $statusFilter !== '' ? 'Tente remover alguns filtros.' : 'Crie a primeira licença usando o botão acima.' ?></td></tr><?php endif ?>
     </tbody></table></div>
-    <footer class="page-nav"><span class="page-nav-info">Mostrando <?= esc($start) ?>–<?= esc($end) ?> de <?= esc($count) ?></span><?php if ($totalPages > 1): ?><nav class="page-nav-links" aria-label="Paginação"><a class="page-link<?= $page <= 1 ? ' disabled' : '' ?>" href="<?= esc($previousUrl) ?>" aria-label="Página anterior">‹</a><?php foreach ($pageLinks as $link): ?><a class="page-link<?= $link['number'] === $page ? ' current' : '' ?>" href="<?= esc($link['url']) ?>"<?= $link['number'] === $page ? ' aria-current="page"' : '' ?>><?= esc($link['number']) ?></a><?php endforeach ?><a class="page-link<?= $page >= $totalPages ? ' disabled' : '' ?>" href="<?= esc($nextUrl) ?>" aria-label="Próxima página">›</a><a href="<?= site_url('admin/settings') ?>"><span class="nav-icon">⚙</span>Configurações</a>
+    <footer class="page-nav"><span class="page-nav-info">Mostrando <?= esc($start) ?>–<?= esc($end) ?> de <?= esc($count) ?></span><?php if ($totalPages > 1): ?><nav class="page-nav-links" aria-label="Paginação"><a class="page-link<?= $page <= 1 ? ' disabled' : '' ?>" href="<?= esc($previousUrl) ?>" aria-label="Página anterior">‹</a><?php foreach ($pageLinks as $link): ?><a class="page-link<?= $link['number'] === $page ? ' current' : '' ?>" href="<?= esc($link['url']) ?>"<?= $link['number'] === $page ? ' aria-current="page"' : '' ?>><?= esc($link['number']) ?></a><?php endforeach ?><a class="page-link<?= $page >= $totalPages ? ' disabled' : '' ?>" href="<?= esc($nextUrl) ?>" aria-label="Próxima página">›</a><a href="<?= site_url('admin/settings') ?>"><span class="nav-icon">⚙</span><?= lang('Admin.navigation.settings') ?></a>
 </nav><?php endif ?></footer>
   </section>
 </main>

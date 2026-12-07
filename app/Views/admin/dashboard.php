@@ -1,62 +1,62 @@
 <!doctype html>
-<html lang="pt-BR">
+<html lang="<?= esc(session()->get('admin_locale') ?? 'pt-BR') ?>">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="theme-color" content="#101827">
-<title>Visão geral | Key Server</title>
+<title><?= esc(lang('Admin.dashboard.title')) ?> | Key Server</title>
 <link rel="stylesheet" href="<?= base_url('assets/admin.css?v=' . rawurlencode($version)) ?>">
 </head>
 <body>
 <?php
 $initials = strtoupper(mb_substr((string) $username, 0, 1));
-$statusLabels = ['valid' => 'Válida', 'disabled' => 'Desativada', 'inactive' => 'Inativa', 'expired' => 'Expirada'];
+$statusLabels = ['valid' => lang('Admin.status.valid'), 'disabled' => lang('Admin.status.disabled'), 'inactive' => lang('Admin.status.inactive'), 'expired' => lang('Admin.status.expired')];
 ?>
 <div class="shell">
 <aside class="sidebar" aria-label="Navegação principal">
   <div class="brand"><div class="brand-mark">KS</div><div><div class="brand-name">Key Server</div><span class="brand-caption">Administração</span></div></div>
-  <div class="nav-label">Workspace</div>
+  <div class="nav-label"><?= lang('Admin.dashboard.workspace') ?></div>
   <nav class="nav">
-    <a class="active" href="<?= site_url('admin') ?>"><span class="nav-icon">◫</span>Visão geral</a>
-    <a href="<?= site_url('admin/licenses') ?>"><span class="nav-icon">▤</span>Licenças</a>
-    <a href="<?= site_url('admin/activations') ?>"><span class="nav-icon">◎</span>Ativações</a>
-    <a href="<?= site_url('admin/logs') ?>"><span class="nav-icon">≡</span>Registros</a>
-    <a href="<?= site_url('admin/blocked-targets') ?>"><span class="nav-icon">⊘</span>Bloqueios</a>
-    <a href="<?= site_url('admin/theme') ?>"><span class="nav-icon">◈</span>Versões Dooplay</a>
-    <a href="<?= site_url('admin/updates') ?>"><span class="nav-icon">↻</span>Atualizações</a>
-    <a href="<?= site_url('admin/integrations') ?>"><span class="nav-icon">⌘</span>API e integrações</a>
-  <a href="<?= site_url('admin/settings') ?>"><span class="nav-icon">⚙</span>Configurações</a>
+    <a class="active" href="<?= site_url('admin') ?>"><span class="nav-icon">◫</span><?= lang('Admin.navigation.overview') ?></a>
+    <a href="<?= site_url('admin/licenses') ?>"><span class="nav-icon">▤</span><?= lang('Admin.navigation.licenses') ?></a>
+    <a href="<?= site_url('admin/activations') ?>"><span class="nav-icon">◎</span><?= lang('Admin.navigation.activations') ?></a>
+    <a href="<?= site_url('admin/logs') ?>"><span class="nav-icon">≡</span><?= lang('Admin.navigation.logs') ?></a>
+    <a href="<?= site_url('admin/blocked-targets') ?>"><span class="nav-icon">⊘</span><?= lang('Admin.navigation.blocked') ?></a>
+    <a href="<?= site_url('admin/theme') ?>"><span class="nav-icon">◈</span><?= lang('Admin.navigation.theme') ?></a>
+    <a href="<?= site_url('admin/updates') ?>"><span class="nav-icon">↻</span><?= lang('Admin.navigation.updates') ?></a>
+    <a href="<?= site_url('admin/integrations') ?>"><span class="nav-icon">⌘</span><?= lang('Admin.navigation.integrations') ?></a>
+  <a href="<?= site_url('admin/settings') ?>"><span class="nav-icon">⚙</span><?= lang('Admin.navigation.settings') ?></a>
 </nav>
-  <div class="sidebar-bottom"><strong>Key Server</strong>Gerencie licenças e versões do seu servidor.</div>
+  <div class="sidebar-bottom"><strong>Key Server</strong><?= lang('Admin.dashboard.sidebar') ?></div>
 </aside>
 <main class="main" id="inicio">
-  <header class="topbar"><div class="crumb">Painel <span aria-hidden="true">/</span> Visão geral</div><div class="top-actions"><div class="user-chip"><span class="avatar"><?= esc($initials) ?></span><span><?= esc($username) ?></span></div><form method="post" action="<?= site_url('admin/logout') ?>"><?= $csrf ?><button class="logout" type="submit">Sair&nbsp; ↗</button></form></div></header>
-  <section class="page-heading"><div><div class="eyebrow">Workspace</div><h1>Visão geral</h1><p>Resumo do servidor, das licenças e das atualizações recentes.</p></div><div class="version-pill"><span class="version-dot"></span>Key Server <?= esc($version) ?></div></section>
+  <header class="topbar"><div class="crumb"><?= lang('Admin.common.dashboard') ?> <span aria-hidden="true">/</span> <?= lang('Admin.dashboard.title') ?></div><div class="top-actions"><div class="user-chip"><span class="avatar"><?= esc($initials) ?></span><span><?= esc($username) ?></span></div><form method="post" action="<?= site_url('admin/logout') ?>"><?= $csrf ?><button class="logout" type="submit"><?= lang('Admin.common.logout') ?>&nbsp; ↗</button></form></div></header>
+  <section class="page-heading"><div><div class="eyebrow"><?= lang('Admin.dashboard.workspace') ?></div><h1><?= lang('Admin.dashboard.title') ?></h1><p><?= lang('Admin.dashboard.summary') ?></p></div><div class="version-pill"><span class="version-dot"></span>Key Server <?= esc($version) ?></div></section>
   <?php if (session()->getFlashdata('admin_message')): ?><div class="notice notice-success" role="status"><span class="notice-icon">✓</span><span><?= esc(session()->getFlashdata('admin_message')) ?></span></div><?php endif ?>
   <?php if (session()->getFlashdata('admin_error')): ?><div class="notice notice-error" role="alert"><span class="notice-icon">!</span><span><?= esc(session()->getFlashdata('admin_error')) ?></span></div><?php endif ?>
-  <section class="stats" aria-label="Indicadores">
-    <article class="stat"><div><div class="stat-label">Total de licenças</div><div class="stat-value"><?= esc($licenses) ?></div><div class="stat-note">Chaves cadastradas</div></div><div class="stat-icon">▤</div></article>
-    <article class="stat"><div><div class="stat-label">Licenças válidas</div><div class="stat-value"><?= esc($active) ?></div><div class="stat-note">Ativas e dentro da validade</div></div><div class="stat-icon">✓</div></article>
-    <article class="stat"><div><div class="stat-label">Sites ativados</div><div class="stat-value"><?= esc($sites) ?></div><div class="stat-note">Ativações registradas</div></div><div class="stat-icon">◎</div></article>
+  <section class="stats" aria-label="<?= esc(lang('Admin.dashboard.indicators')) ?>">
+    <article class="stat"><div><div class="stat-label"><?= lang('Admin.dashboard.licenseTotal') ?></div><div class="stat-value"><?= esc($licenses) ?></div><div class="stat-note"><?= lang('Admin.dashboard.registeredKeys') ?></div></div><div class="stat-icon">▤</div></article>
+    <article class="stat"><div><div class="stat-label"><?= lang('Admin.dashboard.validLicenses') ?></div><div class="stat-value"><?= esc($active) ?></div><div class="stat-note"><?= lang('Admin.dashboard.activeWithinTerm') ?></div></div><div class="stat-icon">✓</div></article>
+    <article class="stat"><div><div class="stat-label"><?= lang('Admin.dashboard.activatedSites') ?></div><div class="stat-value"><?= esc($sites) ?></div><div class="stat-note"><?= lang('Admin.dashboard.registeredActivations') ?></div></div><div class="stat-icon">◎</div></article>
   </section>
   <div class="layout">
     <section class="panel">
-      <div class="panel-head"><div><div class="section-kicker">Últimas alterações</div><h2 class="panel-title">Licenças recentes</h2><p class="panel-description">As oito licenças mais recentes no servidor.</p></div><a class="secondary" href="<?= site_url('admin/licenses') ?>">Ver todas&nbsp; →</a></div>
-      <div class="table-scroll"><table class="data-table"><thead><tr><th>Licença / Cliente</th><th>Estado</th><th>Limite</th><th>Validade</th></tr></thead><tbody>
+      <div class="panel-head"><div><div class="section-kicker"><?= lang('Admin.dashboard.recentChanges') ?></div><h2 class="panel-title"><?= lang('Admin.dashboard.recentLicenses') ?></h2><p class="panel-description"><?= lang('Admin.dashboard.latestEight') ?></p></div><a class="secondary" href="<?= site_url('admin/licenses') ?>"><?= lang('Admin.dashboard.viewAll') ?>&nbsp; →</a></div>
+      <div class="table-scroll"><table class="data-table"><thead><tr><th><?= lang('Admin.dashboard.licenseCustomer') ?></th><th><?= lang('Admin.dashboard.state') ?></th><th><?= lang('Admin.dashboard.limit') ?></th><th><?= lang('Admin.dashboard.validity') ?></th></tr></thead><tbody>
       <?php foreach ($recentLicenses as $license): ?>
         <?php $status = (string) $license['status']; if ($status === 'valid' && ! empty($license['expires_at']) && strtotime($license['expires_at']) < time()) $status = 'expired'; $statusClass = in_array($status, ['valid','disabled','inactive','expired'], true) ? $status : 'other'; ?>
-        <tr><td><a class="license-key" style="text-decoration:none" href="<?= site_url('admin/licenses/' . $license['id']) ?>"><?= esc($license['license_key']) ?></a><span class="subcell customer"><?= esc($license['customer_name'] ?: 'Sem cliente') ?></span></td><td><span class="status status-<?= esc($statusClass) ?>"><?= esc($statusLabels[$status] ?? ucfirst($status)) ?></span></td><td><?= esc($license['license_limit'] === '0' ? 'Ilimitado' : $license['license_limit']) ?></td><td><?= esc($license['expires_at'] ?: 'Vitalícia') ?></td></tr>
+        <tr><td><a class="license-key" style="text-decoration:none" href="<?= site_url('admin/licenses/' . $license['id']) ?>"><?= esc($license['license_key']) ?></a><span class="subcell customer"><?= esc($license['customer_name'] ?: lang('Admin.dashboard.noCustomer')) ?></span></td><td><span class="status status-<?= esc($statusClass) ?>"><?= esc($statusLabels[$status] ?? ucfirst($status)) ?></span></td><td><?= esc($license['license_limit'] === '0' ? lang('Admin.dashboard.unlimited') : $license['license_limit']) ?></td><td><?= esc($license['expires_at'] ?: lang('Admin.dashboard.lifetime')) ?></td></tr>
       <?php endforeach ?>
-      <?php if (! $recentLicenses): ?><tr><td colspan="4" class="empty-state"><strong>Ainda não há licenças</strong>Crie a primeira na página de licenças.</td></tr><?php endif ?>
+      <?php if (! $recentLicenses): ?><tr><td colspan="4" class="empty-state"><strong><?= lang('Admin.dashboard.noLicenses') ?></strong><?= lang('Admin.dashboard.createFirst') ?></td></tr><?php endif ?>
       </tbody></table></div>
     </section>
     <div class="stack">
-      <section class="panel" id="atualizacoes"><div class="panel-head"><div><div class="section-kicker">Manutenção</div><h2 class="panel-title">Atualizações</h2><p class="panel-description">Verifique Releases do GitHub, instale uma versão ou envie um pacote manualmente.</p></div></div>
-        <div class="history-row"><div><div class="history-version">Versão instalada</div><div class="history-meta">Key Server</div></div><span class="version-pill"><span class="version-dot"></span><?= esc($version) ?></span></div>
-        <div class="update-actions"><span class="update-limit">As licenças e configurações ficam preservadas.</span><a class="primary" href="<?= site_url('admin/updates') ?>">Abrir atualizações&nbsp; →</a></div>
-        <?php if ($updates): ?><div class="history"><?php foreach (array_slice($updates, 0, 3) as $update): ?><div class="history-row"><div><div class="history-version"><?= esc($update['version']) ?></div><div class="history-meta"><?= esc($update['applied_at']) ?></div></div><span class="history-count"><?= esc($update['files_updated']) ?> arquivos</span></div><?php endforeach ?></div><?php endif ?>
+      <section class="panel" id="atualizacoes"><div class="panel-head"><div><div class="section-kicker"><?= lang('Admin.dashboard.maintenance') ?></div><h2 class="panel-title"><?= lang('Admin.dashboard.updates') ?></h2><p class="panel-description"><?= lang('Admin.dashboard.updateDescription') ?></p></div></div>
+        <div class="history-row"><div><div class="history-version"><?= lang('Admin.dashboard.installedVersion') ?></div><div class="history-meta">Key Server</div></div><span class="version-pill"><span class="version-dot"></span><?= esc($version) ?></span></div>
+        <div class="update-actions"><span class="update-limit"><?= lang('Admin.dashboard.preservedData') ?></span><a class="primary" href="<?= site_url('admin/updates') ?>"><?= lang('Admin.dashboard.openUpdates') ?>&nbsp; →</a></div>
+        <?php if ($updates): ?><div class="history"><?php foreach (array_slice($updates, 0, 3) as $update): ?><div class="history-row"><div><div class="history-version"><?= esc($update['version']) ?></div><div class="history-meta"><?= esc($update['applied_at']) ?></div></div><span class="history-count"><?= esc($update['files_updated']) ?> <?= lang('Admin.dashboard.files') ?></span></div><?php endforeach ?></div><?php endif ?>
       </section>
-      <section class="panel" id="integracao"><div class="panel-head"><div><div class="section-kicker">Desenvolvedores</div><h2 class="panel-title">API e integrações</h2><p class="panel-description">Consulte o endpoint administrativo, as ações disponíveis e gerencie seu token de acesso.</p></div></div><div class="api-meta">Endpoint: <code>/api_admin.php</code></div><div class="update-actions"><span class="update-limit">Token mascarado e rotacionável</span><a class="primary" href="<?= site_url('admin/integrations') ?>">Abrir integrações&nbsp; →</a></div></section>
+      <section class="panel" id="integracao"><div class="panel-head"><div><div class="section-kicker"><?= lang('Admin.dashboard.developers') ?></div><h2 class="panel-title"><?= lang('Admin.dashboard.integrations') ?></h2><p class="panel-description"><?= lang('Admin.dashboard.integrationDescription') ?></p></div></div><div class="api-meta"><?= lang('Admin.dashboard.endpoint') ?>: <code>/api_admin.php</code></div><div class="update-actions"><span class="update-limit"><?= lang('Admin.dashboard.maskedToken') ?></span><a class="primary" href="<?= site_url('admin/integrations') ?>"><?= lang('Admin.dashboard.openIntegrations') ?>&nbsp; →</a></div></section>
     </div>
   </div>
 </main>
