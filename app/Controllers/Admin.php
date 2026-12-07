@@ -398,16 +398,16 @@ class Admin extends Controller
         $target = $this->normalizeBlockedTarget($rawTarget);
         $reason = trim((string) $this->request->getPost('reason'));
         if ($target === null || mb_strlen($reason) > 255) {
-            session()->setFlashdata('admin_error', 'Informe um domínio, endereço IP ou URL HTTP/HTTPS válido e um motivo de até 255 caracteres.');
+            session()->setFlashdata('admin_error', lang('Admin.blocked.invalidInput'));
             return redirect()->to(site_url('admin/blocked-targets'));
         }
 
         try {
             db_connect()->table('blocked_targets')->insert(['target' => $target, 'reason' => $reason]);
-            session()->setFlashdata('admin_message', 'Bloqueio adicionado. As próximas chamadas desse site ou IP serão recusadas pela API.');
+            session()->setFlashdata('admin_message', lang('Admin.blocked.addedMessage'));
         } catch (\Throwable $exception) {
             log_message('warning', 'Não foi possível adicionar o bloqueio {target}: {message}', ['target' => $target, 'message' => $exception->getMessage()]);
-            session()->setFlashdata('admin_error', 'Esse domínio ou endereço já está bloqueado, ou não pôde ser salvo.');
+            session()->setFlashdata('admin_error', lang('Admin.blocked.existsMessage'));
         }
         return redirect()->to(site_url('admin/blocked-targets'));
     }
@@ -421,10 +421,10 @@ class Admin extends Controller
         $db = db_connect();
         $target = $db->table('blocked_targets')->where('id', $id)->get()->getRowArray();
         if (! $target) {
-            session()->setFlashdata('admin_error', 'O bloqueio não foi encontrado; a lista foi atualizada.');
+            session()->setFlashdata('admin_error', lang('Admin.blocked.missingMessage'));
         } else {
             $db->table('blocked_targets')->where('id', $id)->delete();
-            session()->setFlashdata('admin_message', 'Bloqueio removido. A API poderá aceitar novas chamadas desse alvo conforme a licença.');
+        session()->setFlashdata('admin_message', lang('Admin.blocked.removedMessage'));
         }
 
         $query = $this->request->getPost('q');
@@ -504,10 +504,10 @@ class Admin extends Controller
             }
         } catch (\Throwable $exception) {
             log_message('error', 'Admin API token rotation failed: {message}', ['message' => $exception->getMessage()]);
-            session()->setFlashdata('admin_error', 'Não foi possível rotacionar o token. Nenhuma alteração foi confirmada.');
+            session()->setFlashdata('admin_error', lang('Admin.integrations.rotateFailed'));
             return redirect()->to(site_url('admin/integrations'));
         }
-        session()->setFlashdata('admin_message', 'Token rotacionado. Atualize imediatamente todas as integrações que usavam o token anterior.');
+        session()->setFlashdata('admin_message', lang('Admin.integrations.rotateSuccess'));
         return redirect()->to(site_url('admin/integrations'));
     }
 
@@ -649,7 +649,7 @@ class Admin extends Controller
         $validUrl = static fn (string $url): bool => $url === '' || (filter_var($url, FILTER_VALIDATE_URL) !== false && in_array(strtolower((string) parse_url($url, PHP_URL_SCHEME)), ['http', 'https'], true));
 
         if (! preg_match('/^[A-Za-z0-9][A-Za-z0-9._+-]{0,31}$/D', $themeVersion) || ! $validUrl($themeUrl) || ! $validUrl($packageUrl) || mb_strlen($changelog) > 20000 || ! in_array($mode, ['internal', 'external', 'none'], true)) {
-            session()->setFlashdata('admin_error', 'Confira a versão, os endereços HTTP/HTTPS, o changelog e a origem do pacote.');
+            session()->setFlashdata('admin_error', lang('Admin.theme.invalid'));
             return redirect()->to(site_url('admin/theme'));
         }
 
@@ -662,17 +662,17 @@ class Admin extends Controller
 
         if ($upload !== null && $upload->getError() !== UPLOAD_ERR_NO_FILE) {
             if (! $upload->isValid() || strtolower($upload->getClientExtension()) !== 'zip' || $upload->getSize() > 100 * 1024 * 1024) {
-                session()->setFlashdata('admin_error', 'Selecione um ZIP válido de até 100 MB.');
+                session()->setFlashdata('admin_error', lang('Admin.theme.selectZip'));
                 return redirect()->to(site_url('admin/theme'));
             }
             if ($mode !== 'internal') {
-                session()->setFlashdata('admin_error', 'Para usar o pacote enviado, selecione a origem “ZIP armazenado no servidor”.');
+                session()->setFlashdata('admin_error', lang('Admin.theme.chooseInternal'));
                 return redirect()->to(site_url('admin/theme'));
             }
 
             $zip = new \ZipArchive();
             if ($zip->open($upload->getTempName()) !== true) {
-                session()->setFlashdata('admin_error', 'O arquivo enviado não é um ZIP legível.');
+                session()->setFlashdata('admin_error', lang('Admin.theme.invalidZip'));
                 return redirect()->to(site_url('admin/theme'));
             }
             $zip->close();
@@ -682,20 +682,20 @@ class Admin extends Controller
             $packageFile = 'dooplay-' . $safeVersion . '-' . substr($sha256, 0, 12) . '.zip';
             $releaseDir = ROOTPATH . 'releases';
             if (! is_dir($releaseDir) && ! @mkdir($releaseDir, 0750, true) && ! is_dir($releaseDir)) {
-                session()->setFlashdata('admin_error', 'Não foi possível criar a pasta releases/. Verifique as permissões da hospedagem.');
+                session()->setFlashdata('admin_error', lang('Admin.theme.mkdirFailed'));
                 return redirect()->to(site_url('admin/theme'));
             }
             if (! $upload->move($releaseDir, $packageFile, true)) {
-                session()->setFlashdata('admin_error', 'Não foi possível guardar o pacote em releases/. Verifique as permissões e o espaço disponível.');
+                session()->setFlashdata('admin_error', lang('Admin.theme.savePackageFailed'));
                 return redirect()->to(site_url('admin/theme'));
             }
             $movedPath = $releaseDir . DIRECTORY_SEPARATOR . $packageFile;
             $storedPackageUrl = '';
         } elseif ($mode === 'internal' && ($currentFile === '' || ! is_file(ROOTPATH . 'releases' . DIRECTORY_SEPARATOR . $currentFile))) {
-            session()->setFlashdata('admin_error', 'Envie um ZIP para usar o armazenamento interno, ou escolha um endereço externo.');
+            session()->setFlashdata('admin_error', lang('Admin.theme.needPackage'));
             return redirect()->to(site_url('admin/theme'));
         } elseif ($mode === 'external' && $packageUrl === '') {
-            session()->setFlashdata('admin_error', 'Informe um endereço HTTP/HTTPS para o pacote externo.');
+            session()->setFlashdata('admin_error', lang('Admin.theme.needExternal'));
             return redirect()->to(site_url('admin/theme'));
         }
 
@@ -724,11 +724,11 @@ class Admin extends Controller
             $db->transRollback();
             if ($movedPath !== null && is_file($movedPath)) @unlink($movedPath);
             log_message('error', 'Falha ao salvar a configuração do pacote Dooplay: {message}', ['message' => $exception->getMessage()]);
-            session()->setFlashdata('admin_error', 'Não foi possível salvar a versão e o pacote. Verifique o banco de dados e tente novamente.');
+            session()->setFlashdata('admin_error', lang('Admin.theme.saveFailed'));
             return redirect()->to(site_url('admin/theme'));
         }
 
-        session()->setFlashdata('admin_message', 'Versão do Dooplay atualizada. O endpoint get_version já serve os dados e o pacote configurados.');
+        session()->setFlashdata('admin_message', lang('Admin.theme.saved'));
         return redirect()->to(site_url('admin/theme'));
     }
 
@@ -780,7 +780,7 @@ class Admin extends Controller
         $payment = trim((string) $this->request->getPost('payment_id'));
         $limit = filter_var($this->request->getPost('license_limit'), FILTER_VALIDATE_INT);
         if (mb_strlen($name) > 128 || mb_strlen($email) > 160 || mb_strlen($payment) > 64 || ($email !== '' && filter_var($email, FILTER_VALIDATE_EMAIL) === false) || $limit === false || $limit < 0 || $limit > 2147483647) {
-            session()->setFlashdata('admin_error', 'Confira o nome, o e-mail, a referência de pagamento e o limite de sites.');
+            session()->setFlashdata('admin_error', lang('Admin.licenseDetail.invalidCustomerData'));
             return redirect()->to(site_url('admin/licenses/' . $id));
         }
 
@@ -790,7 +790,7 @@ class Admin extends Controller
             'payment_id' => $payment,
             'license_limit' => $limit,
         ]);
-        session()->setFlashdata('admin_message', 'Dados do cliente atualizados.');
+        session()->setFlashdata('admin_message', lang('Admin.licenseDetail.licenseUpdated'));
 
         return redirect()->to(site_url('admin/licenses/' . $id));
     }
@@ -803,7 +803,7 @@ class Admin extends Controller
 
         $days = filter_var($this->request->getPost('days'), FILTER_VALIDATE_INT);
         if ($days === false || $days < 1 || $days > 36500) {
-            session()->setFlashdata('admin_error', 'Informe uma renovação entre 1 e 36.500 dias.');
+            session()->setFlashdata('admin_error', lang('Admin.licenseDetail.invalidRenewal'));
             return redirect()->to(site_url('admin/licenses/' . $id));
         }
 
@@ -819,7 +819,7 @@ class Admin extends Controller
             : $now;
         $expiry = date('Y-m-d 23:59:59', strtotime('+' . $days . ' days', $base));
         $db->table('licenses')->where('id', $id)->update(['status' => 'valid', 'expires_at' => $expiry]);
-        session()->setFlashdata('admin_message', 'Licença renovada até ' . date('d/m/Y', strtotime($expiry)) . '.');
+        session()->setFlashdata('admin_message', lang('Admin.licenseDetail.renewedUntil', [date('d/m/Y', strtotime($expiry))]));
 
         return redirect()->to(site_url('admin/licenses/' . $id));
     }
@@ -907,13 +907,13 @@ class Admin extends Controller
 
         $upload = $this->request->getFile('package');
         if ($upload === null) {
-            session()->setFlashdata('admin_error', 'Selecione o pacote ZIP da atualização.');
+            session()->setFlashdata('admin_error', lang('Admin.updates.selectZipError'));
             return redirect()->to(site_url('admin/updates'));
         }
 
         try {
             $result = (new UpdateManager())->apply($upload);
-            $message = 'Key Server atualizado para ' . $result['version'] . '. Arquivos substituídos: ' . $result['files'] . '. Backup: ' . $result['backup'] . '.';
+            $message = lang('Admin.updates.manualSuccess', [$result['version'], $result['files'], $result['backup']]);
             if ($result['migrations'] !== []) {
                 $message .= ' Migrações: ' . implode(', ', $result['migrations']) . '.';
             }
@@ -965,7 +965,7 @@ class Admin extends Controller
 
         $tag = $this->request->getPost('release_tag');
         if (! is_string($tag) || ! preg_match('/^v?\d+\.\d+\.\d+(?:-[A-Za-z0-9.-]+)?$/', $tag)) {
-            session()->setFlashdata('admin_error', 'A versão selecionada para atualização é inválida.');
+            session()->setFlashdata('admin_error', lang('Admin.updates.githubInvalid'));
             return redirect()->to(site_url('admin/updates'));
         }
 
@@ -979,12 +979,12 @@ class Admin extends Controller
 
             $current = trim((string) @file_get_contents(ROOTPATH . 'VERSION'));
             if (! version_compare(ltrim($release['version'], 'vV'), ltrim($current, 'vV'), '>')) {
-                throw new \RuntimeException('O Key Server já está nessa versão ou em uma versão mais recente.');
+                throw new \RuntimeException(lang('Admin.updates.updateError'));
             }
 
             $archive = $github->download($release, $tag);
             $result = (new UpdateManager())->applyArchive($archive, (int) filesize($archive), $tag);
-            session()->setFlashdata('admin_message', 'Atualização do GitHub instalada: ' . $result['version'] . '. Backup: ' . $result['backup'] . '.');
+            session()->setFlashdata('admin_message', lang('Admin.updates.githubSuccess', [$result['version'], $result['backup']]));
         } catch (\Throwable $exception) {
             log_message('error', 'Falha ao atualizar o Key Server pelo GitHub: {message}', ['message' => $exception->getMessage()]);
             session()->setFlashdata('admin_error', $exception->getMessage());
@@ -1020,9 +1020,9 @@ class Admin extends Controller
                 'customer_email' => mb_substr(trim((string) $this->request->getPost('customer_email')), 0, 160),
                 'payment_id' => mb_substr(trim((string) $this->request->getPost('payment_id')), 0, 64),
             ]);
-            session()->setFlashdata('admin_message', 'Licença criada: ' . $key);
+            session()->setFlashdata('admin_message', lang('Admin.licenseDetail.licenseCreated', [$key]));
         } catch (\Throwable) {
-            session()->setFlashdata('admin_error', 'A chave informada já existe ou não pôde ser criada.');
+            session()->setFlashdata('admin_error', lang('Admin.licenseDetail.duplicateLicense'));
         }
         return redirect()->to(site_url('admin/licenses'));
     }
@@ -1032,11 +1032,11 @@ class Admin extends Controller
         if (! $this->isAdminAuthenticated()) return redirect()->to(site_url('admin/login'));
         $status = (string) $this->request->getPost('status');
         if (!in_array($status, ['valid', 'disabled'], true)) {
-            session()->setFlashdata('admin_error', 'Estado de licença inválido.');
+            session()->setFlashdata('admin_error', lang('Admin.licenseDetail.invalidStatus'));
             return redirect()->to(site_url('admin/licenses'));
         }
         db_connect()->table('licenses')->where('id', $id)->update(['status' => $status]);
-        session()->setFlashdata('admin_message', 'Estado da licença atualizado.');
+        session()->setFlashdata('admin_message', lang('Admin.licenseDetail.statusUpdated'));
         return redirect()->to($this->request->getPost('return_to') === 'detail' ? site_url('admin/licenses/' . $id) : site_url('admin/licenses'));
     }
 
