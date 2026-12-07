@@ -221,7 +221,7 @@ class Admin extends Controller
             ->join('licenses l', 'l.id = ls.license_id')
             ->where('ls.id', $id)->get()->getRowArray();
         if (! $activation) {
-            session()->setFlashdata('admin_error', 'A ativação não foi encontrada; a lista foi atualizada.');
+            session()->setFlashdata('admin_error', lang('Admin.activations.notFound'));
             return redirect()->to(site_url('admin/activations'));
         }
 
@@ -238,7 +238,7 @@ class Admin extends Controller
             log_message('warning', 'Ativação removida, mas não foi possível registrar a auditoria: {message}', ['message' => $exception->getMessage()]);
         }
 
-        session()->setFlashdata('admin_message', 'Ativação removida; o site liberado já não consome o limite da licença.');
+        session()->setFlashdata('admin_message', lang('Admin.activations.removed'));
         $query = $this->request->getPost('q');
         $query = is_string($query) ? mb_substr(trim($query), 0, 128) : '';
         return redirect()->to(site_url('admin/activations') . ($query !== '' ? '?' . http_build_query(['q' => $query]) : ''));
@@ -543,7 +543,7 @@ class Admin extends Controller
         $username = trim((string) $this->request->getPost('username'));
         $password = (string) $this->request->getPost('password');
         if (! preg_match('/^[A-Za-z0-9_.-]{3,40}$/D', $username) || strlen($password) < 12) {
-            session()->setFlashdata('admin_error', 'Use um usuário de 3 a 40 caracteres e uma senha com pelo menos 12 caracteres.');
+            session()->setFlashdata('admin_error', lang('Admin.messages.invalidAdminInput'));
             return redirect()->to(site_url('admin/settings'));
         }
 
@@ -553,9 +553,9 @@ class Admin extends Controller
                 'password_hash' => password_hash($password, PASSWORD_DEFAULT),
                 'active' => 1,
             ]);
-            session()->setFlashdata('admin_message', 'Administrador criado.');
+            session()->setFlashdata('admin_message', lang('Admin.messages.adminCreated'));
         } catch (\Throwable) {
-            session()->setFlashdata('admin_error', 'Este usuário já existe ou não pôde ser criado.');
+            session()->setFlashdata('admin_error', lang('Admin.messages.adminExists'));
         }
 
         return redirect()->to(site_url('admin/settings'));
@@ -570,7 +570,7 @@ class Admin extends Controller
         $db = db_connect();
         $admin = $db->table('admin_users')->where('id', $id)->get()->getRowArray();
         if (! $admin) {
-            session()->setFlashdata('admin_error', 'Administrador não encontrado.');
+            session()->setFlashdata('admin_error', lang('Admin.messages.adminMissing'));
             return redirect()->to(site_url('admin/settings'));
         }
 
@@ -578,32 +578,32 @@ class Admin extends Controller
         if ($action === 'password') {
             $password = (string) $this->request->getPost('password');
             if (strlen($password) < 12) {
-                session()->setFlashdata('admin_error', 'A senha precisa ter pelo menos 12 caracteres.');
+                session()->setFlashdata('admin_error', lang('Admin.messages.passwordShort'));
             } else {
                 $db->table('admin_users')->where('id', $id)->update(['password_hash' => password_hash($password, PASSWORD_DEFAULT)]);
-                session()->setFlashdata('admin_message', 'Senha atualizada.');
+                session()->setFlashdata('admin_message', lang('Admin.messages.passwordSaved'));
             }
         } elseif ($action === 'toggle') {
             $active = (int) ($admin['active'] ?? 1) === 1;
             $activeAdmins = $db->table('admin_users')->where('active', 1)->countAllResults();
             if ($active && ((int) $id === (int) session()->get('admin_id') || $activeAdmins <= 1)) {
-                session()->setFlashdata('admin_error', 'Não é possível desativar sua própria conta nem o último administrador ativo.');
+                session()->setFlashdata('admin_error', lang('Admin.messages.selfOrLastAdmin'));
             } else {
                 $db->table('admin_users')->where('id', $id)->update(['active' => $active ? 0 : 1]);
-                session()->setFlashdata('admin_message', $active ? 'Administrador desativado.' : 'Administrador reativado.');
+                session()->setFlashdata('admin_message', lang($active ? 'Admin.messages.adminDisabled' : 'Admin.messages.adminEnabled'));
             }
         } elseif ($action === 'locale') {
             $locale = (string) $this->request->getPost('locale');
             if ((int) $id !== (int) session()->get('admin_id') || ! in_array($locale, ['pt-BR', 'en'], true)) {
-                session()->setFlashdata('admin_error', 'Idioma ou conta selecionada inválida.');
+                session()->setFlashdata('admin_error', lang('Admin.messages.invalidLocale'));
             } else {
                 $db->table('admin_users')->where('id', $id)->update(['locale' => $locale]);
                 session()->set('admin_locale', $locale);
                 service('language')->setLocale($locale);
-                session()->setFlashdata('admin_message', 'Preferência de idioma salva.');
+                session()->setFlashdata('admin_message', lang('Admin.messages.localeSaved'));
             }
         } else {
-            session()->setFlashdata('admin_error', 'Ação inválida.');
+            session()->setFlashdata('admin_error', lang('Admin.messages.invalidAction'));
         }
 
         return redirect()->to(site_url('admin/settings'));
