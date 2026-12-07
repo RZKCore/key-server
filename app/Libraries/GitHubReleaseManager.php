@@ -37,23 +37,23 @@ class GitHubReleaseManager
                 'http_errors' => false,
             ]);
         } catch (Throwable $exception) {
-            throw new RuntimeException('Não foi possível consultar o GitHub. Confira se a hospedagem permite conexões HTTPS de saída.', 0, $exception);
+            throw new RuntimeException(lang('Admin.updates.errors.githubConnectionFailed'), 0, $exception);
         }
 
         if ($response->getStatusCode() !== 200) {
             if ($response->getStatusCode() === 403 || $response->getStatusCode() === 429) {
-                throw new RuntimeException('O GitHub limitou temporariamente as consultas. Tente novamente mais tarde ou use o envio manual do ZIP.');
+                throw new RuntimeException(lang('Admin.updates.errors.githubRateLimited'));
             }
-            throw new RuntimeException('O GitHub respondeu com HTTP ' . $response->getStatusCode() . '. Use o envio manual do ZIP se o problema continuar.');
+            throw new RuntimeException(lang('Admin.updates.errors.githubHttp', [$response->getStatusCode()]));
         }
 
         $body = $response->getBody();
         if (strlen($body) > 2 * 1024 * 1024) {
-            throw new RuntimeException('A resposta do GitHub excedeu o tamanho esperado.');
+            throw new RuntimeException(lang('Admin.updates.errors.githubResponseTooLarge'));
         }
         $releases = json_decode($body, true);
         if (! is_array($releases)) {
-            throw new RuntimeException('O GitHub retornou uma resposta inválida.');
+            throw new RuntimeException(lang('Admin.updates.errors.githubResponseInvalid'));
         }
 
         $candidates = [];
@@ -96,7 +96,7 @@ class GitHubReleaseManager
         }
 
         if ($candidates === []) {
-            throw new RuntimeException('Não encontrei uma Release publicada com o pacote oficial de instalação.');
+            throw new RuntimeException(lang('Admin.updates.errors.githubNoRelease'));
         }
 
         usort($candidates, static fn (array $a, array $b): int => version_compare($b['version'], $a['version']));
@@ -113,36 +113,36 @@ class GitHubReleaseManager
     public function download(array $release, string $tag): string
     {
         if (! isset($release['tag'], $release['version'], $release['url'], $release['size'], $release['digest']) || ! hash_equals((string) $release['tag'], $tag)) {
-            throw new RuntimeException('A versão selecionada não corresponde à Release verificada. Atualize a página e tente novamente.');
+            throw new RuntimeException(lang('Admin.updates.errors.githubReleaseMismatch'));
         }
 
         if (! function_exists('curl_init')) {
-            throw new RuntimeException('A extensão PHP cURL não está habilitada. Use o envio manual do ZIP ou peça à hospedagem para ativá-la.');
+            throw new RuntimeException(lang('Admin.updates.errors.curlExtensionMissing'));
         }
         if (! $this->isOfficialAssetUrl($release['url'], $release['tag'], 'key-server-v' . $release['version'] . '.zip')) {
-            throw new RuntimeException('O endereço do pacote não pertence à Release oficial.');
+            throw new RuntimeException(lang('Admin.updates.errors.githubUrlNotOfficial'));
         }
 
         $directory = WRITEPATH . 'updates' . DIRECTORY_SEPARATOR . 'downloads';
         if (! is_dir($directory) && ! @mkdir($directory, 0700, true) && ! is_dir($directory)) {
-            throw new RuntimeException('Não foi possível preparar a pasta temporária da atualização.');
+            throw new RuntimeException(lang('Admin.updates.errors.tempDirectoryFailed'));
         }
         $path = tempnam($directory, 'github-');
         if ($path === false) {
-            throw new RuntimeException('Não foi possível criar um arquivo temporário para o pacote.');
+            throw new RuntimeException(lang('Admin.updates.errors.tempFileCreateFailed'));
         }
         @chmod($path, 0600);
         $file = @fopen($path, 'wb');
         if ($file === false) {
             @unlink($path);
-            throw new RuntimeException('Não foi possível gravar o pacote temporário.');
+            throw new RuntimeException(lang('Admin.updates.errors.tempFileWriteFailed'));
         }
 
         $curl = curl_init($release['url']);
         if ($curl === false) {
             fclose($file);
             @unlink($path);
-            throw new RuntimeException('Não foi possível iniciar a conexão segura com GitHub Releases.');
+            throw new RuntimeException(lang('Admin.updates.errors.githubCurlInitFailed'));
         }
 
         curl_setopt_array($curl, [
@@ -173,16 +173,17 @@ class GitHubReleaseManager
         if ($success !== true || $status !== 200 || $actualSize < 1 || $actualSize > self::MAX_PACKAGE_BYTES || $actualSize !== $release['size']) {
             @unlink($path);
             if ($actualSize > self::MAX_PACKAGE_BYTES) {
-                throw new RuntimeException('O pacote excede o limite de 100 MB.');
+                throw new RuntimeException(lang('Admin.updates.errors.githubPackageTooLarge'));
             }
-            throw new RuntimeException('Não foi possível baixar o pacote oficial do GitHub' . ($error !== '' ? ': ' . $error : '.'));
+            log_message('error', 'Falha no download do pacote oficial do GitHub: {message}', ['message' => $error]);
+            throw new RuntimeException(lang('Admin.updates.errors.githubDownloadFailed'));
         }
 
         if (preg_match('/^sha256:([a-f0-9]{64})$/i', $release['digest'], $match)) {
             $actualDigest = hash_file('sha256', $path);
             if (! is_string($actualDigest) || ! hash_equals(strtolower($match[1]), strtolower($actualDigest))) {
                 @unlink($path);
-                throw new RuntimeException('A verificação SHA-256 do pacote do GitHub falhou.');
+                throw new RuntimeException(lang('Admin.updates.errors.githubDigestMismatch'));
             }
         }
 

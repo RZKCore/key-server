@@ -17,7 +17,7 @@
   <div class="brand"><div class="brand-mark">KS</div><div><div class="brand-name">Key Server</div><span class="brand-caption"><?= lang('Admin.common.adminPanel') ?></span></div></div>
   <div class="nav-label"><?= lang('Admin.dashboard.workspace') ?></div>
   <?= view('admin/_navigation', ['active' => 'settings']) ?>
-  <div class="sidebar-bottom"><strong>Key Server</strong>Usuários e informações operacionais.</div>
+  <div class="sidebar-bottom"><strong>Key Server</strong><?= lang('Admin.settings.sidebarHint') ?></div>
 </aside>
 <main class="main">
   <header class="topbar"><div class="crumb"><a href="<?= site_url('admin') ?>" style="color:inherit;text-decoration:none"><?= lang('Admin.common.dashboard') ?></a> <span aria-hidden="true">/</span> <?= lang('Admin.settings.title') ?></div><div class="top-actions"><div class="user-chip"><span class="avatar"><?= esc($initials) ?></span><span><?= esc($username) ?></span></div><form method="post" action="<?= site_url('admin/logout') ?>"><?= $csrf ?><button class="logout" type="submit"><?= lang('Admin.common.logout') ?>&nbsp; ↗</button></form></div></header>

@@ -27,7 +27,7 @@ class Admin extends Controller
         $user = db_connect()->table('admin_users')->where('username', $username)->get()->getRowArray();
 
         if (!$user || (int) ($user['active'] ?? 1) !== 1 || !password_verify($password, $user['password_hash'])) {
-            return view('admin/login', ['csrf' => csrf_field(), 'error' => 'Usuário ou senha inválidos.']);
+            return view('admin/login', ['csrf' => csrf_field(), 'error' => lang('Admin.login.invalidCredentials')]);
         }
 
         session()->regenerate(true);
@@ -60,7 +60,7 @@ class Admin extends Controller
             'sites' => $db->table('license_sites')->countAllResults(),
             'recentLicenses' => $db->table('licenses')->orderBy('id', 'DESC')->limit(8)->get()->getResultArray(),
             'csrf' => csrf_field(),
-            'version' => trim((string) @file_get_contents(ROOTPATH . 'VERSION')) ?: 'desconhecida',
+            'version' => trim((string) @file_get_contents(ROOTPATH . 'VERSION')) ?: lang('Admin.common.unknownVersion'),
             'updates' => $updates,
             'recentActivity' => $recentActivity,
         ]);
@@ -140,7 +140,7 @@ class Admin extends Controller
             'limitFilter' => $limitFilter,
             'sortFilter' => $sort,
             'exportUrl' => site_url('admin/licenses/export') . ($exportParams ? '?' . http_build_query($exportParams) : ''),
-            'version' => trim((string) @file_get_contents(ROOTPATH . 'VERSION')) ?: 'desconhecida',
+            'version' => trim((string) @file_get_contents(ROOTPATH . 'VERSION')) ?: lang('Admin.common.unknownVersion'),
             'csrf' => csrf_field(),
         ]);
     }
@@ -209,7 +209,7 @@ class Admin extends Controller
             'start' => $count === 0 ? 0 : (($page - 1) * $perPage) + 1,
             'end' => min($page * $perPage, $count),
             'csrf' => csrf_field(),
-            'version' => trim((string) @file_get_contents(ROOTPATH . 'VERSION')) ?: 'desconhecida',
+            'version' => trim((string) @file_get_contents(ROOTPATH . 'VERSION')) ?: lang('Admin.common.unknownVersion'),
         ]);
     }
 
@@ -291,7 +291,7 @@ class Admin extends Controller
             'statuses' => $statuses,
             'exportUrl' => site_url('admin/logs/export') . ($params ? '?' . http_build_query($params) : ''),
             'csrf' => csrf_field(),
-            'version' => trim((string) @file_get_contents(ROOTPATH . 'VERSION')) ?: 'desconhecida',
+            'version' => trim((string) @file_get_contents(ROOTPATH . 'VERSION')) ?: lang('Admin.common.unknownVersion'),
         ]);
     }
 
@@ -306,7 +306,7 @@ class Admin extends Controller
             ->orderBy('created_at', 'DESC')->orderBy('id', 'DESC')->get()->getResultArray();
         $stream = fopen('php://temp', 'r+');
         fwrite($stream, "\xEF\xBB\xBF");
-        fputcsv($stream, ['ID', 'Data', 'Chave', 'Ação', 'Domínio', 'Endereço IP', 'Resultado']);
+        fputcsv($stream, lang('Admin.logs.csvHeaders'));
         foreach ($rows as $row) {
             $values = [(string) $row['id'], $row['created_at'], $row['license_key'], $row['action'], $row['site_url'], $row['ip_address'], $row['status']];
             foreach ($values as &$value) {
@@ -388,7 +388,7 @@ class Admin extends Controller
             'start' => $count === 0 ? 0 : (($page - 1) * $perPage) + 1,
             'end' => min($page * $perPage, $count),
             'csrf' => csrf_field(),
-            'version' => trim((string) @file_get_contents(ROOTPATH . 'VERSION')) ?: 'desconhecida',
+            'version' => trim((string) @file_get_contents(ROOTPATH . 'VERSION')) ?: lang('Admin.common.unknownVersion'),
         ]);
     }
 
@@ -472,7 +472,7 @@ class Admin extends Controller
             'endpoint' => site_url('api_admin.php'),
             'csrf' => csrf_field(),
             'csrfName' => csrf_token(),
-            'version' => trim((string) @file_get_contents(ROOTPATH . 'VERSION')) ?: 'desconhecida',
+            'version' => trim((string) @file_get_contents(ROOTPATH . 'VERSION')) ?: lang('Admin.common.unknownVersion'),
         ]);
     }
 
@@ -531,10 +531,10 @@ class Admin extends Controller
                 'database' => $db->DBDriver,
                 'https' => $this->request->isSecure(),
                 'writable' => is_writable(WRITEPATH),
-                'version' => trim((string) @file_get_contents(ROOTPATH . 'VERSION')) ?: 'desconhecida',
+                'version' => trim((string) @file_get_contents(ROOTPATH . 'VERSION')) ?: lang('Admin.common.unknownVersion'),
             ],
             'csrf' => csrf_field(),
-            'version' => trim((string) @file_get_contents(ROOTPATH . 'VERSION')) ?: 'desconhecida',
+            'version' => trim((string) @file_get_contents(ROOTPATH . 'VERSION')) ?: lang('Admin.common.unknownVersion'),
         ]);
     }
 
@@ -635,7 +635,7 @@ class Admin extends Controller
             'packageSize' => $packageExists ? filesize($packagePath) : 0,
             'packageSha256' => $packageExists ? hash_file('sha256', $packagePath) : '',
             'csrf' => csrf_field(),
-            'version' => trim((string) @file_get_contents(ROOTPATH . 'VERSION')) ?: 'desconhecida',
+            'version' => trim((string) @file_get_contents(ROOTPATH . 'VERSION')) ?: lang('Admin.common.unknownVersion'),
         ]);
     }
 
@@ -745,7 +745,7 @@ class Admin extends Controller
         $db = db_connect();
         $license = $db->table('licenses')->where('id', $id)->get()->getRowArray();
         if (! $license) {
-            throw \CodeIgniter\Exceptions\PageNotFoundException::forPageNotFound('Licença não encontrada.');
+            throw \CodeIgniter\Exceptions\PageNotFoundException::forPageNotFound(lang('Admin.licenseDetail.notFound'));
         }
 
         if ($license['status'] === 'valid' && ! empty($license['expires_at']) && strtotime($license['expires_at']) < time()) {
@@ -763,7 +763,7 @@ class Admin extends Controller
             'logs' => $logs,
             'siteCount' => count($sites),
             'remaining' => $limit === 0 ? null : max(0, $limit - count($sites)),
-            'version' => trim((string) @file_get_contents(ROOTPATH . 'VERSION')) ?: 'desconhecida',
+            'version' => trim((string) @file_get_contents(ROOTPATH . 'VERSION')) ?: lang('Admin.common.unknownVersion'),
             'csrf' => csrf_field(),
         ]);
     }
@@ -776,7 +776,7 @@ class Admin extends Controller
 
         $db = db_connect();
         if (! $db->table('licenses')->where('id', $id)->countAllResults()) {
-            throw \CodeIgniter\Exceptions\PageNotFoundException::forPageNotFound('Licença não encontrada.');
+            throw \CodeIgniter\Exceptions\PageNotFoundException::forPageNotFound(lang('Admin.licenseDetail.notFound'));
         }
 
         $name = trim((string) $this->request->getPost('customer_name'));
@@ -814,7 +814,7 @@ class Admin extends Controller
         $db = db_connect();
         $license = $db->table('licenses')->where('id', $id)->get()->getRowArray();
         if (! $license) {
-            throw \CodeIgniter\Exceptions\PageNotFoundException::forPageNotFound('Licença não encontrada.');
+            throw \CodeIgniter\Exceptions\PageNotFoundException::forPageNotFound(lang('Admin.licenseDetail.notFound'));
         }
 
         $now = time();
@@ -823,7 +823,8 @@ class Admin extends Controller
             : $now;
         $expiry = date('Y-m-d 23:59:59', strtotime('+' . $days . ' days', $base));
         $db->table('licenses')->where('id', $id)->update(['status' => 'valid', 'expires_at' => $expiry]);
-        session()->setFlashdata('admin_message', lang('Admin.licenseDetail.renewedUntil', [date('d/m/Y', strtotime($expiry))]));
+        $expiryFormat = service('language')->getLocale() === 'en' ? 'M j, Y' : 'd/m/Y';
+        session()->setFlashdata('admin_message', lang('Admin.licenseDetail.renewedUntil', [date($expiryFormat, strtotime($expiry))]));
 
         return redirect()->to(site_url('admin/licenses/' . $id));
     }
@@ -851,9 +852,9 @@ class Admin extends Controller
             ->orderBy($sorts[$sort][0], $sorts[$sort][1])->orderBy('id', 'DESC')->get()->getResultArray();
         $stream = fopen('php://temp', 'r+');
         fwrite($stream, "\xEF\xBB\xBF");
-        fputcsv($stream, ['ID', 'Chave', 'Cliente', 'E-mail', 'Estado', 'Limite de sites', 'Validade', 'Pagamento', 'Criada em']);
+        fputcsv($stream, lang('Admin.licenses.csvHeaders'));
         foreach ($rows as $row) {
-            $values = [(string) $row['id'], $row['license_key'], $row['customer_name'], $row['customer_email'], $row['status'], (string) $row['license_limit'], $row['expires_at'] ?? 'Vitalícia', $row['payment_id'], $row['created_at']];
+            $values = [(string) $row['id'], $row['license_key'], $row['customer_name'], $row['customer_email'], $row['status'], (string) $row['license_limit'], $row['expires_at'] ?? lang('Admin.licenses.lifetimeCsv'), $row['payment_id'], $row['created_at']];
             foreach ($values as &$value) {
                 if (preg_match('/^[\\s]*[=+@-]/u', $value)) $value = "'" . $value;
             }
@@ -917,10 +918,9 @@ class Admin extends Controller
 
         try {
             $result = (new UpdateManager())->apply($upload);
-            $message = lang('Admin.updates.manualSuccess', [$result['version'], $result['files'], $result['backup']]);
-            if ($result['migrations'] !== []) {
-                $message .= ' Migrações: ' . implode(', ', $result['migrations']) . '.';
-            }
+            $message = $result['migrations'] !== []
+                ? lang('Admin.updates.manualSuccessMigrations', [$result['version'], $result['files'], $result['backup'], implode(', ', $result['migrations'])])
+                : lang('Admin.updates.manualSuccess', [$result['version'], $result['files'], $result['backup']]);
             session()->setFlashdata('admin_message', $message);
         } catch (\Throwable $exception) {
             log_message('error', 'Falha na atualização do Key Server: {message}', ['message' => $exception->getMessage()]);
@@ -936,7 +936,7 @@ class Admin extends Controller
             return redirect()->to(site_url('admin/login'));
         }
 
-        $current = trim((string) @file_get_contents(ROOTPATH . 'VERSION')) ?: 'desconhecida';
+        $current = trim((string) @file_get_contents(ROOTPATH . 'VERSION')) ?: lang('Admin.common.unknownVersion');
         $latest = null;
         $githubError = null;
         try {
@@ -978,7 +978,7 @@ class Admin extends Controller
             $github = new GitHubReleaseManager();
             $release = $github->latest(true);
             if (! hash_equals($release['tag'], $tag)) {
-                throw new \RuntimeException('A versão disponível mudou. Atualize a página antes de continuar.');
+                throw new \RuntimeException(lang('Admin.updates.errors.releaseChanged'));
             }
 
             $current = trim((string) @file_get_contents(ROOTPATH . 'VERSION'));
@@ -1010,7 +1010,7 @@ class Admin extends Controller
         $days = filter_var($this->request->getPost('days'), FILTER_VALIDATE_INT);
         if ($key === '') $key = 'DOO-' . strtoupper(bin2hex(random_bytes(16)));
         if (strlen($key) > 128 || preg_match('/[\x00-\x1F\x7F]/', $key) || $limit === false || $limit < 0 || $days === false || $days < 0 || $days > 36500) {
-            session()->setFlashdata('admin_error', 'Confira a chave, o limite e a duração informados.');
+            session()->setFlashdata('admin_error', lang('Admin.licenseDetail.invalidCreateInput'));
             return redirect()->to(site_url('admin/licenses'));
         }
         $expiry = $days > 0 ? date('Y-m-d 23:59:59', strtotime('+' . $days . ' days')) : null;

@@ -23,10 +23,10 @@ class UpdateManager
     public function apply(UploadedFile $upload): array
     {
         if (! $upload->isValid() || $upload->hasMoved()) {
-            throw new RuntimeException('O upload do pacote falhou. Envie o ZIP novamente.');
+            throw new RuntimeException(lang('Admin.updates.errors.uploadFailed'));
         }
         if ($upload->getSize() > self::MAX_UPLOAD_BYTES || strtolower($upload->getClientExtension()) !== 'zip') {
-            throw new RuntimeException('Envie um arquivo ZIP de até 100 MB.');
+            throw new RuntimeException(lang('Admin.updates.errors.zipRequired'));
         }
 
         return $this->applyArchive($upload->getTempName(), (int) $upload->getSize());
@@ -35,15 +35,15 @@ class UpdateManager
     public function applyArchive(string $archivePath, int $archiveSize, ?string $expectedTag = null): array
     {
         if (! class_exists(ZipArchive::class)) {
-            throw new RuntimeException('A extensão PHP ZipArchive não está habilitada.');
+            throw new RuntimeException(lang('Admin.updates.errors.zipExtension'));
         }
         if (! is_file($archivePath) || $archiveSize < 1 || $archiveSize > self::MAX_UPLOAD_BYTES) {
-            throw new RuntimeException('O pacote ZIP está ausente ou excede o limite de 100 MB.');
+            throw new RuntimeException(lang('Admin.updates.errors.packageMissing'));
         }
 
         $root = realpath(ROOTPATH);
         if ($root === false) {
-            throw new RuntimeException('Não foi possível localizar a pasta da aplicação.');
+            throw new RuntimeException(lang('Admin.updates.errors.applicationRootMissing'));
         }
 
         $id = bin2hex(random_bytes(12));
@@ -57,11 +57,11 @@ class UpdateManager
             $this->makeDirectory($stage);
             $this->makeDirectory($backup);
             if ($zip->open($archivePath) !== true) {
-                throw new RuntimeException('O ZIP não pôde ser aberto.');
+                throw new RuntimeException(lang('Admin.updates.errors.archiveOpenFailed'));
             }
             $opened = true;
             if ($zip->numFiles < 1 || $zip->numFiles > self::MAX_ARCHIVE_ENTRIES) {
-                throw new RuntimeException('O pacote contém uma quantidade inválida de arquivos.');
+                throw new RuntimeException(lang('Admin.updates.errors.entryCountInvalid'));
             }
 
             $entries = [];
@@ -70,20 +70,20 @@ class UpdateManager
             for ($index = 0; $index < $zip->numFiles; $index++) {
                 $rawName = $zip->getNameIndex($index);
                 if (! is_string($rawName) || $rawName === '' || str_contains($rawName, "\0")) {
-                    throw new RuntimeException('O pacote contém um caminho de arquivo inválido.');
+                    throw new RuntimeException(lang('Admin.updates.errors.invalidArchivePath'));
                 }
 
                 $name = str_replace('\\', '/', $rawName);
                 if (str_starts_with($name, '/') || preg_match('/^[A-Za-z]:/', $name)) {
-                    throw new RuntimeException('O pacote contém um caminho absoluto.');
+                    throw new RuntimeException(lang('Admin.updates.errors.absolutePath'));
                 }
                 $parts = array_values(array_filter(explode('/', trim($name, '/')), static fn (string $part): bool => $part !== ''));
                 if ($parts === [] || in_array('.', $parts, true) || in_array('..', $parts, true)) {
-                    throw new RuntimeException('O pacote tenta sair da pasta da aplicação.');
+                    throw new RuntimeException(lang('Admin.updates.errors.pathTraversal'));
                 }
                 $relative = implode('/', $parts);
                 if (isset($seen[$relative])) {
-                    throw new RuntimeException('O pacote contém caminhos duplicados.');
+                    throw new RuntimeException(lang('Admin.updates.errors.duplicatePath'));
                 }
                 $seen[$relative] = true;
 
@@ -92,12 +92,12 @@ class UpdateManager
                     $stat = $zip->statIndex($index);
                     $expandedBytes += (int) ($stat['size'] ?? 0);
                     if ($expandedBytes > self::MAX_EXPANDED_BYTES) {
-                        throw new RuntimeException('O conteúdo descompactado excede o limite permitido.');
+                        throw new RuntimeException(lang('Admin.updates.errors.extractionTooLarge'));
                     }
                     continue;
                 }
                 if (! in_array($top, self::ALLOWED_DIRECTORIES, true) && ! in_array($relative, self::ALLOWED_FILES, true)) {
-                    throw new RuntimeException('O pacote contém um caminho não permitido: ' . $relative);
+                    throw new RuntimeException(lang('Admin.updates.errors.pathNotAllowed', [$relative]));
                 }
 
                 $opsys = 0;
@@ -105,23 +105,23 @@ class UpdateManager
                 if ($zip->getExternalAttributesIndex($index, $opsys, $attributes)
                     && $opsys === ZipArchive::OPSYS_UNIX
                     && (($attributes >> 16) & 0170000) === 0120000) {
-                    throw new RuntimeException('Links simbólicos não são permitidos no pacote.');
+                    throw new RuntimeException(lang('Admin.updates.errors.symlinksNotAllowed'));
                 }
 
                 $stat = $zip->statIndex($index);
                 if (! is_array($stat)) {
-                    throw new RuntimeException('Não foi possível verificar o tamanho dos arquivos do pacote.');
+                    throw new RuntimeException(lang('Admin.updates.errors.archiveSizeReadFailed'));
                 }
                 $expandedBytes += (int) ($stat['size'] ?? 0);
                 if ($expandedBytes > self::MAX_EXPANDED_BYTES) {
-                    throw new RuntimeException('O conteúdo descompactado excede o limite permitido.');
+                    throw new RuntimeException(lang('Admin.updates.errors.extractionTooLarge'));
                 }
                 $entries[] = $rawName;
             }
 
             foreach (['app/Controllers/Admin.php', 'app/Controllers/Installer.php', 'app/Libraries/UpdateManager.php', 'public/index.php'] as $required) {
                 if (! isset($seen[$required])) {
-                    throw new RuntimeException('O pacote está incompleto; falta ' . $required . '.');
+                    throw new RuntimeException(lang('Admin.updates.errors.requiredFileMissing', [$required]));
                 }
             }
 
@@ -129,22 +129,22 @@ class UpdateManager
             if ($isLegacy) {
                 foreach (['vendor/autoload.php', 'vendor/codeigniter4/framework/system/Boot.php', 'VERSION'] as $required) {
                     if (! isset($seen[$required])) {
-                        throw new RuntimeException('O pacote está incompleto; falta ' . $required . '.');
+                        throw new RuntimeException(lang('Admin.updates.errors.requiredFileMissing', [$required]));
                     }
                 }
             }
 
             if ($zip->extractTo($stage, $entries) !== true) {
-                throw new RuntimeException('Não foi possível preparar os arquivos do pacote.');
+                throw new RuntimeException(lang('Admin.updates.errors.extractFailed'));
             }
             $version = is_file($stage . DIRECTORY_SEPARATOR . 'VERSION')
                 ? trim((string) @file_get_contents($stage . DIRECTORY_SEPARATOR . 'VERSION'))
                 : '0.0.0-legacy-' . date('YmdHis');
             if (! preg_match('/^v?\d+\.\d+\.\d+(?:-[A-Za-z0-9.-]+)?$/', $version)) {
-                throw new RuntimeException('A versão declarada no pacote é inválida.');
+                throw new RuntimeException(lang('Admin.updates.errors.invalidPackageVersion'));
             }
             if ($expectedTag !== null && ltrim($version, 'vV') !== ltrim($expectedTag, 'vV')) {
-                throw new RuntimeException('A versão dentro do ZIP não corresponde à tag oficial do GitHub.');
+                throw new RuntimeException(lang('Admin.updates.errors.tagVersionMismatch'));
             }
 
             $backupCount = 0;
@@ -170,12 +170,12 @@ class UpdateManager
                 $backupPath = null;
                 if (file_exists($destination) || is_link($destination)) {
                     if (is_link($destination) || ! is_file($destination)) {
-                        throw new RuntimeException('O destino não é um arquivo regular: ' . $relative);
+                        throw new RuntimeException(lang('Admin.updates.errors.invalidFileDestination', [$relative]));
                     }
                     $backupPath = $backup . DIRECTORY_SEPARATOR . str_replace('/', DIRECTORY_SEPARATOR, $relative);
                     $this->makeDirectory(dirname($backupPath));
                     if (! copy($destination, $backupPath)) {
-                        throw new RuntimeException('Não foi possível criar o backup de ' . $relative . '.');
+                        throw new RuntimeException(lang('Admin.updates.errors.backupFailed', [$relative]));
                     }
                     @chmod($backupPath, 0600);
                     $backupCount++;
@@ -183,17 +183,17 @@ class UpdateManager
 
                 $temporary = $parent . DIRECTORY_SEPARATOR . '.key-update-' . bin2hex(random_bytes(8));
                 if (! copy($file->getPathname(), $temporary)) {
-                    throw new RuntimeException('Não foi possível preparar ' . $relative . ' para instalação.');
+                    throw new RuntimeException(lang('Admin.updates.errors.prepareInstallFileFailed', [$relative]));
                 }
                 @chmod($temporary, 0644);
                 if (! @rename($temporary, $destination)) {
                     @unlink($temporary);
-                    throw new RuntimeException('Não foi possível atualizar ' . $relative . '. Confira as permissões da hospedagem.');
+                    throw new RuntimeException(lang('Admin.updates.errors.replaceFileFailed', [$relative]));
                 }
                 $installed[] = ['path' => $destination, 'backup' => $backupPath];
             }
 
-            $backupLabel = 'nenhum arquivo anterior foi substituído';
+            $backupLabel = lang('Admin.updates.noFilesReplaced');
             $migrations = $this->runMigrations();
             $this->recordUpdate($version, $backupCount);
             if (function_exists('opcache_reset')) {
@@ -238,20 +238,21 @@ class UpdateManager
             }
             $migration = require $file;
             if (! is_callable($migration)) {
-                throw new RuntimeException('A migração precisa retornar uma função: ' . $version);
+                throw new RuntimeException(lang('Admin.updates.errors.migrationCallableInvalid', [$version]));
             }
             $db->transBegin();
             try {
                 $migration($db);
                 if ($db->transStatus() === false) {
-                    throw new RuntimeException('A migração falhou: ' . $version);
+                    throw new RuntimeException(lang('Admin.updates.errors.migrationFailed', [$version]));
                 }
                 $db->table('schema_migrations')->insert(['version' => $version]);
                 $db->transCommit();
                 $applied[] = $version;
             } catch (Throwable $exception) {
                 $db->transRollback();
-                throw $exception;
+                log_message('error', 'Falha na migração {version}: {message}', ['version' => $version, 'message' => $exception->getMessage()]);
+                throw new RuntimeException(lang('Admin.updates.errors.migrationFailed', [$version]), 0, $exception);
             }
         }
 
@@ -273,7 +274,7 @@ class UpdateManager
         $destination = WRITEPATH . 'updates' . DIRECTORY_SEPARATOR . 'backups' . DIRECTORY_SEPARATOR . $safeVersion . '-' . date('YmdHis') . '-' . bin2hex(random_bytes(3));
         $this->makeDirectory(dirname($destination));
         if (! @rename($backup, $destination)) {
-            return 'backup temporário em writable/updates/work/' . basename(dirname($backup)) . '/backup';
+            return lang('Admin.updates.temporaryBackup', [basename(dirname($backup))]);
         }
 
         return str_replace(WRITEPATH, 'writable/', $destination);
@@ -298,11 +299,11 @@ class UpdateManager
         $normalized = str_replace('\\', '/', $relative);
         $parts = explode('/', $normalized);
         if ($normalized === '' || str_starts_with($normalized, '/') || in_array('..', $parts, true) || in_array('.', $parts, true)) {
-            throw new RuntimeException('O pacote contém um caminho de destino inválido.');
+                throw new RuntimeException(lang('Admin.updates.errors.invalidDestinationPath'));
         }
         $top = $parts[0];
         if (! in_array($top, self::ALLOWED_DIRECTORIES, true) && ! in_array($normalized, self::ALLOWED_FILES, true)) {
-            throw new RuntimeException('O pacote contém um arquivo fora da lista permitida.');
+            throw new RuntimeException(lang('Admin.updates.errors.fileNotAllowed'));
         }
 
         return $normalized;
@@ -319,7 +320,7 @@ class UpdateManager
     {
         $parent = realpath(dirname($destination));
         if ($parent === false || ($parent !== $root && ! str_starts_with($parent, $root . DIRECTORY_SEPARATOR))) {
-            throw new RuntimeException('O destino do arquivo sai da pasta da aplicação.');
+            throw new RuntimeException(lang('Admin.updates.errors.outsideRoot'));
         }
     }
 
@@ -329,7 +330,7 @@ class UpdateManager
             return;
         }
         if (file_exists($directory) || is_link($directory) || (! @mkdir($directory, 0755, true) && ! is_dir($directory))) {
-            throw new RuntimeException('Não foi possível criar uma pasta necessária para a atualização.');
+            throw new RuntimeException(lang('Admin.updates.errors.createDirectoryFailed'));
         }
     }
 
