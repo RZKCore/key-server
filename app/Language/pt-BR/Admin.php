@@ -16,7 +16,7 @@ return [
     'portuguese' => 'Português (Brasil)',
     'english' => 'English',
     'saveLanguage' => 'Salvar idioma',
-    'common' => ['dashboard' => 'Painel', 'logout' => 'Sair', 'pagination' => 'Paginação'],
+    'common' => ['dashboard' => 'Painel', 'logout' => 'Sair', 'pagination' => 'Paginação', 'primaryNavigation' => 'Navegação principal', 'adminPanel' => 'Administração'],
     'dashboard' => [
         'title' => 'Visão geral', 'workspace' => 'Workspace', 'summary' => 'Resumo do servidor, das licenças e das atualizações recentes.',
         'sidebar' => 'Gerencie licenças e versões do seu servidor.', 'files' => 'arquivos', 'developers' => 'Desenvolvedores', 'endpoint' => 'Endpoint',
@@ -33,6 +33,9 @@ return [
         'openUpdates' => 'Abrir atualizações', 'developers' => 'Desenvolvedores', 'integrations' => 'API e integrações',
         'integrationDescription' => 'Consulte o endpoint administrativo, as ações disponíveis e gerencie seu token de acesso.',
         'maskedToken' => 'Token mascarado e rotacionável', 'openIntegrations' => 'Abrir integrações',
+        'activityTitle' => 'Atividade recente da API', 'activityDescription' => 'As últimas solicitações de licença recebidas pelo servidor.',
+        'activityDate' => 'Data', 'activityAction' => 'Ação', 'activityKey' => 'Chave da licença', 'activityDomain' => 'Domínio', 'activityResult' => 'Resultado',
+        'openActivity' => 'Abrir registros', 'noActivity' => 'Nenhuma atividade recente', 'noActivityDescription' => 'As chamadas da API aparecerão aqui quando o servidor recebê-las.',
     ],
     'login' => [
         'adminArea' => 'Área administrativa', 'heroTitle' => 'Controle claro.<br>Licenças em ordem.',

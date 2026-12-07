@@ -11,10 +11,12 @@
 <?php
 $initials = strtoupper(mb_substr((string) $username, 0, 1));
 $statusLabels = ['valid' => lang('Admin.status.valid'), 'disabled' => lang('Admin.status.disabled'), 'inactive' => lang('Admin.status.inactive'), 'expired' => lang('Admin.status.expired')];
+$actionLabels = lang('Admin.logs.actions');
+$dateFormat = (session()->get('admin_locale') ?? 'pt-BR') === 'en' ? 'M j, Y H:i' : 'd/m/Y H:i';
 ?>
 <div class="shell">
-<aside class="sidebar" aria-label="Navegação principal">
-  <div class="brand"><div class="brand-mark">KS</div><div><div class="brand-name">Key Server</div><span class="brand-caption">Administração</span></div></div>
+<aside class="sidebar" aria-label="<?= esc(lang('Admin.common.primaryNavigation')) ?>">
+  <div class="brand"><div class="brand-mark">KS</div><div><div class="brand-name">Key Server</div><span class="brand-caption"><?= lang('Admin.common.adminPanel') ?></span></div></div>
   <div class="nav-label"><?= lang('Admin.dashboard.workspace') ?></div>
   <nav class="nav">
     <a class="active" href="<?= site_url('admin') ?>"><span class="nav-icon">◫</span><?= lang('Admin.navigation.overview') ?></a>
@@ -57,6 +59,11 @@ $statusLabels = ['valid' => lang('Admin.status.valid'), 'disabled' => lang('Admi
         <?php if ($updates): ?><div class="history"><?php foreach (array_slice($updates, 0, 3) as $update): ?><div class="history-row"><div><div class="history-version"><?= esc($update['version']) ?></div><div class="history-meta"><?= esc($update['applied_at']) ?></div></div><span class="history-count"><?= esc($update['files_updated']) ?> <?= lang('Admin.dashboard.files') ?></span></div><?php endforeach ?></div><?php endif ?>
       </section>
       <section class="panel" id="integracao"><div class="panel-head"><div><div class="section-kicker"><?= lang('Admin.dashboard.developers') ?></div><h2 class="panel-title"><?= lang('Admin.dashboard.integrations') ?></h2><p class="panel-description"><?= lang('Admin.dashboard.integrationDescription') ?></p></div></div><div class="api-meta"><?= lang('Admin.dashboard.endpoint') ?>: <code>/api_admin.php</code></div><div class="update-actions"><span class="update-limit"><?= lang('Admin.dashboard.maskedToken') ?></span><a class="primary" href="<?= site_url('admin/integrations') ?>"><?= lang('Admin.dashboard.openIntegrations') ?>&nbsp; →</a></div></section>
+      <section class="panel"><div class="panel-head"><div><div class="section-kicker"><?= lang('Admin.dashboard.recentChanges') ?></div><h2 class="panel-title"><?= lang('Admin.dashboard.activityTitle') ?></h2><p class="panel-description"><?= lang('Admin.dashboard.activityDescription') ?></p></div><a class="secondary" href="<?= site_url('admin/logs') ?>"><?= lang('Admin.dashboard.openActivity') ?>&nbsp; →</a></div>
+        <?php if ($recentActivity): ?><div class="table-scroll"><table class="data-table"><thead><tr><th><?= lang('Admin.dashboard.activityDate') ?></th><th><?= lang('Admin.dashboard.activityAction') ?></th><th><?= lang('Admin.dashboard.activityKey') ?></th><th><?= lang('Admin.dashboard.activityDomain') ?></th><th><?= lang('Admin.dashboard.activityResult') ?></th></tr></thead><tbody>
+          <?php foreach ($recentActivity as $event): ?><tr><td><?= esc(date($dateFormat, strtotime($event['created_at']))) ?></td><td><?= esc($actionLabels[$event['action']] ?? $event['action']) ?></td><td><code><?= esc($event['license_key']) ?></code></td><td><?= esc($event['site_url'] ?: '—') ?></td><td><?= esc($event['status']) ?></td></tr><?php endforeach ?>
+        </tbody></table></div><?php else: ?><div class="empty-state"><strong><?= lang('Admin.dashboard.noActivity') ?></strong><?= lang('Admin.dashboard.noActivityDescription') ?></div><?php endif ?>
+      </section>
     </div>
   </div>
 </main>

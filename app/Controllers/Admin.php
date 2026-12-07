@@ -50,6 +50,9 @@ class Admin extends Controller
         $updates = $db->tableExists('keyserver_updates')
             ? $db->table('keyserver_updates')->orderBy('id', 'DESC')->limit(10)->get()->getResultArray()
             : [];
+        $recentActivity = $db->tableExists('license_logs')
+            ? $db->table('license_logs')->select('license_key, action, site_url, status, created_at')->orderBy('created_at', 'DESC')->orderBy('id', 'DESC')->limit(8)->get()->getResultArray()
+            : [];
         return view('admin/dashboard', [
             'username' => session()->get('admin_username'),
             'licenses' => $db->table('licenses')->countAllResults(),
@@ -59,6 +62,7 @@ class Admin extends Controller
             'csrf' => csrf_field(),
             'version' => trim((string) @file_get_contents(ROOTPATH . 'VERSION')) ?: 'desconhecida',
             'updates' => $updates,
+            'recentActivity' => $recentActivity,
         ]);
     }
 

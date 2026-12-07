@@ -16,7 +16,7 @@ return [
     'portuguese' => 'Português (Brasil)',
     'english' => 'English',
     'saveLanguage' => 'Save language',
-    'common' => ['dashboard' => 'Dashboard', 'logout' => 'Sign out', 'pagination' => 'Pagination'],
+    'common' => ['dashboard' => 'Dashboard', 'logout' => 'Sign out', 'pagination' => 'Pagination', 'primaryNavigation' => 'Primary navigation', 'adminPanel' => 'Administration'],
     'dashboard' => [
         'title' => 'Overview', 'workspace' => 'Workspace', 'summary' => 'A summary of the server, licenses, and recent updates.',
         'sidebar' => 'Manage your server licenses and releases.', 'files' => 'files', 'developers' => 'Developers', 'endpoint' => 'Endpoint',
@@ -33,6 +33,9 @@ return [
         'openUpdates' => 'Open updates', 'developers' => 'Developers', 'integrations' => 'API and integrations',
         'integrationDescription' => 'View the admin endpoint and available actions, and manage your access token.',
         'maskedToken' => 'Token is masked and can be rotated', 'openIntegrations' => 'Open integrations',
+        'activityTitle' => 'Recent API activity', 'activityDescription' => 'The latest license requests received by the server.',
+        'activityDate' => 'Date', 'activityAction' => 'Action', 'activityKey' => 'License key', 'activityDomain' => 'Domain', 'activityResult' => 'Result',
+        'openActivity' => 'Open activity log', 'noActivity' => 'No recent activity', 'noActivityDescription' => 'API requests will appear here when the server receives them.',
     ],
     'login' => [
         'adminArea' => 'Admin area', 'heroTitle' => 'Clear controls.<br>Licenses in order.',
