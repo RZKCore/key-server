@@ -128,6 +128,8 @@ Transformar o painel em uma área administrativa profissional, com uma página d
 
 - Transferir para esta página o envio do ZIP que hoje aparece no painel principal.
 - Mostrar versão instalada, arquivo selecionado, limite de upload, migrações, backups e histórico.
+- Consultar as Releases oficiais do GitHub no servidor, mostrar a versão mais nova e instalar o pacote oficial com conferência da tag e do SHA-256 quando disponível.
+- Manter envio manual como alternativa quando a hospedagem não permitir conexões de saída.
 - Confirmar a versão do pacote antes de aplicar e bloquear envios duplicados durante o processo.
 - Manter `.env`, `install.lock`, banco, `writable/` e pacotes do tema intactos.
 - Mostrar instruções de recuperação quando permissões da hospedagem impedirem a atualização.
@@ -163,4 +165,6 @@ Transformar o painel em uma área administrativa profissional, com uma página d
 - A fase 1 separa a visão geral e reduz a lista para as oito licenças recentes.
 - A fase 2 adiciona `/admin/licenses` com busca no servidor, filtros de estado, paginação, criação e ativação/desativação.
 - A fundação multilíngue será iniciada na Fase 1 e aplicada às páginas conforme cada fase for entregue; todas as páginas devem ter `pt-BR` e `en` antes da conclusão do plano.
+- A Fase 9 consulta e baixa Releases oficiais do GitHub em `/admin/updates`; o envio manual permanece como alternativa.
+- Na versão `0.1.0-beta.6`, a atualização automática está disponível, verifica a versão/tag e o digest SHA-256 quando fornecido pelo GitHub, e usa o mesmo backup e migrador do envio manual.
 - Próxima entrega recomendada: fase 3 — ficha individual da licença em `/admin/licenses/{id}`.

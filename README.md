@@ -6,7 +6,7 @@ Servidor de licenças e atualizações do tema Dooplay, refeito em CodeIgniter 4
 
 - PHP 8.2 ou superior.
 - MySQL 5.7+ ou MariaDB compatível, com banco vazio e usuário dedicado.
-- Extensões PHP `mysqli`, `intl`, `mbstring` e `zip` habilitadas.
+- Extensões PHP `mysqli`, `intl`, `mbstring` e `zip` habilitadas. `curl` habilitada para consultar e baixar Releases do GitHub pelo painel; o envio manual continua disponível sem ela.
 - HTTPS recomendado para painel e APIs.
 
 ## Instalação no DirectAdmin
@@ -51,7 +51,9 @@ Não use `777`. Se `chmod` retornar `Operation not permitted`, peça à hospedag
 
 ## Atualizações
 
-Entre em `/admin`, use **Atualizar Key Server** e envie o ZIP anexado à Release do GitHub. O atualizador valida os caminhos do ZIP, limita o pacote a 100 MB, faz backup dos arquivos que serão substituídos e aplica as migrações pendentes. Os backups ficam em `writable/updates/backups/`.
+Em `/admin/updates`, o painel consulta as Releases oficiais de `RZKCore/key-server` e permite baixar e instalar a mais nova diretamente do GitHub. O pacote é conferido contra a tag da Release e, quando o GitHub fornece digest, também contra SHA-256. O atualizador limita o pacote a 100 MB, faz backup dos arquivos que serão substituídos e aplica migrações pendentes. Os backups ficam em `writable/updates/backups/`.
+
+Se a hospedagem bloquear conexões HTTPS de saída ou não tiver a extensão PHP `curl`, use **Enviar ZIP manualmente** na mesma página. Baixe o pacote anexado à Release em **Assets**; não use **Source code**.
 
 Na primeira versão que introduz o atualizador, instalações anteriores precisam receber uma única atualização de arquivos por SSH/DirectAdmin. Envie o ZIP para `public_html` e execute o comando abaixo nessa pasta. Ele atualiza o código e as dependências, mantendo `.env`, `install.lock` e `writable/` intactos. Depois dessa atualização inicial, as próximas podem ser feitas pelo painel.
 

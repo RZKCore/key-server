@@ -4,6 +4,7 @@ namespace App\Controllers;
 
 use CodeIgniter\Controller;
 use CodeIgniter\Database\BaseBuilder;
+use App\Libraries\GitHubReleaseManager;
 use App\Libraries\UpdateManager;
 
 class Admin extends Controller
@@ -150,7 +151,7 @@ class Admin extends Controller
         $upload = $this->request->getFile('package');
         if ($upload === null) {
             session()->setFlashdata('admin_error', 'Selecione o pacote ZIP da atualização.');
-            return redirect()->to(site_url('admin'));
+            return redirect()->to(site_url('admin/updates'));
         }
 
         try {
@@ -165,7 +166,78 @@ class Admin extends Controller
             session()->setFlashdata('admin_error', $exception->getMessage());
         }
 
-        return redirect()->to(site_url('admin'));
+        return redirect()->to(site_url('admin/updates'));
+    }
+
+    public function updates(): string|\CodeIgniter\HTTP\RedirectResponse
+    {
+        if (! session()->get('admin_id')) {
+            return redirect()->to(site_url('admin/login'));
+        }
+
+        $current = trim((string) @file_get_contents(ROOTPATH . 'VERSION')) ?: 'desconhecida';
+        $latest = null;
+        $githubError = null;
+        try {
+            $latest = (new GitHubReleaseManager())->latest($this->request->getGet('refresh') === '1');
+        } catch (\Throwable $exception) {
+            $githubError = $exception->getMessage();
+        }
+
+        $db = db_connect();
+        $history = $db->tableExists('keyserver_updates')
+            ? $db->table('keyserver_updates')->orderBy('id', 'DESC')->limit(20)->get()->getResultArray()
+            : [];
+
+        return view('admin/updates', [
+            'username' => session()->get('admin_username'),
+            'version' => $current,
+            'latestRelease' => $latest,
+            'updateAvailable' => $latest !== null && version_compare(ltrim($latest['version'], 'vV'), ltrim($current, 'vV'), '>'),
+            'githubError' => $githubError,
+            'updates' => $history,
+            'csrf' => csrf_field(),
+        ]);
+    }
+
+    public function updateFromGitHub(): \CodeIgniter\HTTP\RedirectResponse
+    {
+        if (! session()->get('admin_id')) {
+            return redirect()->to(site_url('admin/login'));
+        }
+
+        $tag = $this->request->getPost('release_tag');
+        if (! is_string($tag) || ! preg_match('/^v?\d+\.\d+\.\d+(?:-[A-Za-z0-9.-]+)?$/', $tag)) {
+            session()->setFlashdata('admin_error', 'A versão selecionada para atualização é inválida.');
+            return redirect()->to(site_url('admin/updates'));
+        }
+
+        $archive = null;
+        try {
+            $github = new GitHubReleaseManager();
+            $release = $github->latest(true);
+            if (! hash_equals($release['tag'], $tag)) {
+                throw new \RuntimeException('A versão disponível mudou. Atualize a página antes de continuar.');
+            }
+
+            $current = trim((string) @file_get_contents(ROOTPATH . 'VERSION'));
+            if (! version_compare(ltrim($release['version'], 'vV'), ltrim($current, 'vV'), '>')) {
+                throw new \RuntimeException('O Key Server já está nessa versão ou em uma versão mais recente.');
+            }
+
+            $archive = $github->download($release, $tag);
+            $result = (new UpdateManager())->applyArchive($archive, (int) filesize($archive), $tag);
+            session()->setFlashdata('admin_message', 'Atualização do GitHub instalada: ' . $result['version'] . '. Backup: ' . $result['backup'] . '.');
+        } catch (\Throwable $exception) {
+            log_message('error', 'Falha ao atualizar o Key Server pelo GitHub: {message}', ['message' => $exception->getMessage()]);
+            session()->setFlashdata('admin_error', $exception->getMessage());
+        } finally {
+            if (is_string($archive) && is_file($archive)) {
+                @unlink($archive);
+            }
+        }
+
+        return redirect()->to(site_url('admin/updates'));
     }
 
     public function createLicense(): \CodeIgniter\HTTP\RedirectResponse

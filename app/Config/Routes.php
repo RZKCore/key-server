@@ -8,6 +8,10 @@ $routes->post('admin/login', 'Admin::login');
 $routes->get('admin', 'Admin::index');
 $routes->get('admin/licenses', 'Admin::licenses');
 $routes->post('admin/logout', 'Admin::logout');
+$routes->get('admin/updates', 'Admin::updates');
+$routes->post('admin/updates/github', 'Admin::updateFromGitHub');
+$routes->post('admin/updates/upload', 'Admin::applyUpdate');
+// Backward-compatible route for beta.5 dashboards still open in the browser.
 $routes->post('admin/update', 'Admin::applyUpdate');
 $routes->post('admin/licenses', 'Admin::createLicense');
 $routes->post('admin/licenses/(:num)/status', 'Admin::setLicenseStatus/$1');

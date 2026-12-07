@@ -22,14 +22,23 @@ class UpdateManager
     /** @return array{version: string, files: int, backup: string, migrations: list<string>} */
     public function apply(UploadedFile $upload): array
     {
-        if (! class_exists(ZipArchive::class)) {
-            throw new RuntimeException('A extensão PHP ZipArchive não está habilitada.');
-        }
         if (! $upload->isValid() || $upload->hasMoved()) {
             throw new RuntimeException('O upload do pacote falhou. Envie o ZIP novamente.');
         }
         if ($upload->getSize() > self::MAX_UPLOAD_BYTES || strtolower($upload->getClientExtension()) !== 'zip') {
             throw new RuntimeException('Envie um arquivo ZIP de até 100 MB.');
+        }
+
+        return $this->applyArchive($upload->getTempName(), (int) $upload->getSize());
+    }
+
+    public function applyArchive(string $archivePath, int $archiveSize, ?string $expectedTag = null): array
+    {
+        if (! class_exists(ZipArchive::class)) {
+            throw new RuntimeException('A extensão PHP ZipArchive não está habilitada.');
+        }
+        if (! is_file($archivePath) || $archiveSize < 1 || $archiveSize > self::MAX_UPLOAD_BYTES) {
+            throw new RuntimeException('O pacote ZIP está ausente ou excede o limite de 100 MB.');
         }
 
         $root = realpath(ROOTPATH);
@@ -47,7 +56,7 @@ class UpdateManager
         try {
             $this->makeDirectory($stage);
             $this->makeDirectory($backup);
-            if ($zip->open($upload->getTempName()) !== true) {
+            if ($zip->open($archivePath) !== true) {
                 throw new RuntimeException('O ZIP não pôde ser aberto.');
             }
             $opened = true;
@@ -133,6 +142,9 @@ class UpdateManager
                 : '0.0.0-legacy-' . date('YmdHis');
             if (! preg_match('/^v?\d+\.\d+\.\d+(?:-[A-Za-z0-9.-]+)?$/', $version)) {
                 throw new RuntimeException('A versão declarada no pacote é inválida.');
+            }
+            if ($expectedTag !== null && ltrim($version, 'vV') !== ltrim($expectedTag, 'vV')) {
+                throw new RuntimeException('A versão dentro do ZIP não corresponde à tag oficial do GitHub.');
             }
 
             $backupCount = 0;
