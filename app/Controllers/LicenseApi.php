@@ -10,11 +10,9 @@ class LicenseApi extends Controller
 {
     public function index(): ResponseInterface
     {
-        $this->response->setHeader('Access-Control-Allow-Origin', '*')
-            ->setHeader('Access-Control-Allow-Methods', 'GET, POST, OPTIONS')
-            ->setHeader('Access-Control-Allow-Headers', 'Content-Type, Authorization');
         if (strtolower($this->request->getMethod()) === 'options') {
-            return $this->response->setStatusCode(204);
+            $this->setApiCorsHeaders();
+            return $this->response->setHeader('Cache-Control', 'no-store')->setStatusCode(204);
         }
 
         $input = $this->request->getGet();
@@ -23,8 +21,30 @@ class LicenseApi extends Controller
         }
         $action = $this->stringValue($input['edd_action'] ?? '');
         if (!$action) {
-            return redirect()->to(site_url('admin/login'));
+            if (strtolower($this->request->getMethod()) === 'get') {
+                $products = [];
+                try {
+                    $db = db_connect();
+                    if ($db->tableExists('theme_products')) {
+                        $products = $db->table('theme_products')
+                            ->select('name, product_slug, version, info_url')
+                            ->where('active', 1)
+                            ->orderBy('name', 'ASC')
+                            ->get()
+                            ->getResultArray();
+                    }
+                } catch (Throwable $exception) {
+                    log_message('error', 'Falha ao carregar o catálogo público da RZKStore: {type}', ['type' => get_class($exception)]);
+                }
+
+                return $this->response->setBody(view('store/home', ['products' => $products]));
+            }
+
+            return $this->response->setStatusCode(405)->setJSON(['error' => 'method_not_allowed']);
         }
+
+        $this->setApiCorsHeaders();
+        $this->response->setHeader('Cache-Control', 'no-store, private');
         $key = $this->stringValue($input['license'] ?? '') ?? '';
         $productSlug = $this->stringValue($input['product'] ?? 'dooplay') ?? 'dooplay';
         if (! preg_match('/^[a-z0-9][a-z0-9_-]{0,47}$/D', $productSlug)) {
@@ -36,6 +56,9 @@ class LicenseApi extends Controller
         }
         if (strlen($key) > 128) {
             return $this->json(['license' => 'invalid', 'error' => 'invalid_license_key'], 400);
+        }
+        if (! in_array($action, ['activate_license', 'check_license', 'deactivate_license', 'get_version', 'download_package', 'get_companion_version', 'download_companion_package'], true)) {
+            return $this->json(['license' => 'invalid', 'error' => 'unknown_action'], 400);
         }
 
         $db = db_connect();
@@ -273,6 +296,13 @@ class LicenseApi extends Controller
     private function json(array $data, int $status = 200): ResponseInterface
     {
         return $this->response->setStatusCode($status)->setJSON($data);
+    }
+
+    private function setApiCorsHeaders(): void
+    {
+        $this->response->setHeader('Access-Control-Allow-Origin', '*')
+            ->setHeader('Access-Control-Allow-Methods', 'GET, POST, OPTIONS')
+            ->setHeader('Access-Control-Allow-Headers', 'Content-Type, Authorization');
     }
 
     private function stringValue(mixed $value): ?string

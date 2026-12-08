@@ -1,6 +1,6 @@
 # Contrato atual da API de licenças
 
-Este documento registra o comportamento observado no snapshot `a717ac8` para orientar a coexistência da futura loja com os temas instalados. Ele descreve o comportamento existente; não representa uma API nova.
+Este documento registra o comportamento da API antes da loja (`a717ac8`) e as garantias de compatibilidade da home implementada em `bd57048` e seguintes. Ele descreve comportamento existente; não representa uma API nova.
 
 ## Endereços
 
@@ -8,6 +8,9 @@ Este documento registra o comportamento observado no snapshot `a717ac8` para ori
 - API administrativa: `POST /api_admin.php`, autenticação `Authorization: Bearer <token>`.
 - Ações WordPress recebem `edd_action`, `license`, `url` e, para separar produtos, `product`.
 - Quando `product` é omitido, o servidor usa `dooplay` para preservar as instalações existentes.
+- `GET /` sem `edd_action` serve a home pública RZKStore; `POST /` sem ação responde `405`.
+- Ações conhecidas mantêm o handler de licenças; ações desconhecidas retornam JSON `400` antes de consultar o banco.
+- Respostas da API usam `Cache-Control: no-store, private`; o preflight usa `no-store`.
 
 ## Ações do tema
 
@@ -31,16 +34,18 @@ Os erros incluem produto inválido (`400`), produto não publicado (`404`), lice
 4. `get_version` continua com as chaves e tipos esperados pelo atualizador WordPress; download e versão continuam usando o mesmo `product`.
 5. `/api_admin.php` permanece separado e exige Bearer válido; a chave nunca deve ser enviada ao código público da loja.
 6. A API atual recebe domínio em `url`. A entrega genérica de pacote verifica chave válida e produto, mas não exige ativação daquele domínio; Companion já exige. Antes de unificar a regra, decidir explicitamente o impacto em clientes já instalados.
+7. Respostas da API e preflight usam `Cache-Control: no-store` para impedir cache compartilhado de dados de licença ou respostas de acesso.
 
-## Despacho planejado da home da loja
+## Despacho da home da loja
 
-Quando a página pública for implementada, o despacho deve ser inequívoco:
+O primeiro despacho foi implementado. O comportamento atual é:
 
 - `/` sem `edd_action` e `GET`: página inicial pública da RZKStore;
-- `/` com `edd_action` suportado e método permitido: mesmo handler/API de hoje;
-- `/` com ação desconhecida: resposta JSON de erro, sem renderizar a loja;
-- `/` com método não suportado: `405`;
-- `OPTIONS /`: preflight da API, sem conteúdo HTML;
+- `/` com `edd_action` conhecido em GET/POST: handler/API de licenças existente;
+- `/` com ação desconhecida: resposta JSON `400`, sem renderizar a loja;
+- `POST /` sem ação: JSON `405`;
+- método HTTP não registrado em `/`: não alcança o controlador;
+- `OPTIONS /`: preflight da API `204`, sem conteúdo HTML e sem cache;
 - rotas `/admin/*`, `/install` e `/api_admin.php`: comportamento independente e preservado.
 
 ## Matriz mínima de regressão antes de publicar o despacho
