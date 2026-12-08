@@ -46,7 +46,7 @@ return [
         'protectedAccess' => 'Protected access to your license server.', 'welcome' => 'Welcome back',
         'signIn' => 'Sign in to the dashboard', 'credentials' => 'Use your admin credentials to continue.',
         'username' => 'Username', 'password' => 'Password', 'usernamePlaceholder' => 'Your username',
-        'passwordPlaceholder' => 'Your password', 'submit' => 'Open dashboard', 'secureSession' => 'Secure session over an encrypted connection', 'invalidCredentials' => 'Invalid username or password.',
+        'passwordPlaceholder' => 'Your password', 'submit' => 'Open dashboard', 'secureSession' => 'Secure session over an encrypted connection', 'invalidCredentials' => 'Invalid username or password.', 'tooManyAttempts' => 'Too many sign-in attempts. Wait a minute and try again.',
     ],
     'status' => ['valid' => 'Valid', 'disabled' => 'Disabled', 'inactive' => 'Inactive', 'expired' => 'Expired'],
     'settings' => [

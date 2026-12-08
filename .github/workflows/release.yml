@@ -25,6 +25,16 @@ jobs:
       - name: Install production dependencies
         run: composer install --no-dev --no-interaction --prefer-dist --optimize-autoloader
 
+      - name: Audit production dependencies
+        run: composer audit --no-dev
+
+      - name: Check PHP syntax and registered routes
+        shell: bash
+        run: |
+          set -euo pipefail
+          find app -type f -name '*.php' -print0 | xargs -0 -n1 php -l
+          php spark routes > /dev/null
+
       - name: Build installation package
         shell: bash
         run: |

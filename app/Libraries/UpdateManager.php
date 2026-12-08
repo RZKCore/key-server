@@ -311,9 +311,7 @@ class UpdateManager
 
     private function isProtectedRuntimePath(string $relative): bool
     {
-        return $relative === 'app/Config/Database.php'
-            || $relative === 'app/Config/App.php'
-            || $relative === 'app/Config/Paths.php';
+        return $relative === 'app/Config/Paths.php';
     }
 
     private function assertInsideRoot(string $root, string $destination): void

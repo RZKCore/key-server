@@ -33,7 +33,10 @@ class Installer extends Controller
         $adminUsername = trim((string) $this->request->getPost('admin_username'));
         $detectedUrl = $this->detectedBaseUrl();
 
-        if ($host === '' || !preg_match('/^[A-Za-z0-9_]+$/', $database) || $username === '' || $port < 1 || $port > 65535) {
+        if ($host === '' || strlen($host) > 255 || preg_match('/[\x00-\x20\x7F]/', $host)
+            || !preg_match('/^[A-Za-z0-9_]+$/D', $database) || strlen($database) > 64
+            || $username === '' || strlen($username) > 64 || preg_match('/[\x00-\x1F\x7F]/', $username)
+            || preg_match('/[\x00-\x1F\x7F]/', $password) || str_contains($password, '${') || $port < 1 || $port > 65535) {
             return view('installer/form', ['csrf' => csrf_field(), 'detectedUrl' => $detectedUrl, 'error' => 'Confira os dados de conexão do MySQL.']);
         }
         if (!preg_match('/^[A-Za-z0-9_.-]{3,40}$/', $adminUsername) || strlen($adminPassword) < 12 || !hash_equals($adminPassword, (string) $this->request->getPost('admin_password_confirm'))) {
@@ -73,7 +76,7 @@ class Installer extends Controller
                 $setting->execute([$settingKey, $settingValue]);
             }
 
-            $env = "CI_ENVIRONMENT = production\napp.baseURL = '" . $baseUrl . "/'\ndatabase.default.hostname = {$host}\ndatabase.default.port = {$port}\ndatabase.default.database = {$database}\ndatabase.default.username = {$username}\ndatabase.default.password = '" . str_replace("'", "\\'", $password) . "'\ndatabase.default.DBDriver = MySQLi\ndatabase.default.charset = utf8mb4\ndatabase.default.DBCollat = utf8mb4_unicode_ci\nkeyserver.adminPasswordHash = '" . password_hash($adminPassword, PASSWORD_DEFAULT) . "'\nkeyserver.apiToken = '" . $apiToken . "'\n";
+            $env = "CI_ENVIRONMENT = production\napp.baseURL = '" . $baseUrl . "/'\ndatabase.default.hostname = '" . $this->quoteEnvValue($host) . "'\ndatabase.default.port = {$port}\ndatabase.default.database = '" . $this->quoteEnvValue($database) . "'\ndatabase.default.username = '" . $this->quoteEnvValue($username) . "'\ndatabase.default.password = '" . $this->quoteEnvValue($password) . "'\ndatabase.default.DBDriver = MySQLi\ndatabase.default.DBDebug = false\ndatabase.default.charset = utf8mb4\ndatabase.default.DBCollat = utf8mb4_unicode_ci\nkeyserver.adminPasswordHash = '" . password_hash($adminPassword, PASSWORD_DEFAULT) . "'\nkeyserver.apiToken = '" . $apiToken . "'\n";
             if (file_put_contents(ROOTPATH . '.env', $env, LOCK_EX) === false) {
                 throw new \RuntimeException('Não foi possível salvar a configuração. Dê permissão de gravação à pasta da aplicação durante a instalação.');
             }
@@ -83,8 +86,14 @@ class Installer extends Controller
 
             return view('installer/done', ['apiToken' => $apiToken]);
         } catch (Throwable $exception) {
-            return view('installer/form', ['csrf' => csrf_field(), 'detectedUrl' => $detectedUrl, 'error' => 'Falha na instalação: ' . esc($exception->getMessage())]);
+            log_message('error', 'Falha na instalação do Key Server: {message}', ['message' => $exception->getMessage()]);
+            return view('installer/form', ['csrf' => csrf_field(), 'detectedUrl' => $detectedUrl, 'error' => 'A instalação falhou. Confira os dados e as permissões e consulte o registro privado do servidor.']);
         }
+    }
+
+    private function quoteEnvValue(string $value): string
+    {
+        return str_replace(['\\', "'"], ['\\\\', "\\'"], $value);
     }
 
     private function detectedBaseUrl(): string

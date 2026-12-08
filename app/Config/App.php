@@ -200,4 +200,12 @@ class App extends BaseConfig
      * @see http://www.w3.org/TR/CSP/
      */
     public bool $CSPEnabled = false;
+
+    public function __construct()
+    {
+        parent::__construct();
+
+        $scheme = parse_url($this->baseURL, PHP_URL_SCHEME);
+        $this->forceGlobalSecureRequests = is_string($scheme) && strtolower($scheme) === 'https';
+    }
 }

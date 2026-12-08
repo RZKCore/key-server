@@ -46,7 +46,7 @@ return [
         'protectedAccess' => 'Acesso protegido ao seu servidor de licenças.', 'welcome' => 'Bem-vindo de volta',
         'signIn' => 'Entrar no painel', 'credentials' => 'Use suas credenciais administrativas para continuar.',
         'username' => 'Usuário', 'password' => 'Senha', 'usernamePlaceholder' => 'Seu usuário',
-        'passwordPlaceholder' => 'Sua senha', 'submit' => 'Acessar painel', 'secureSession' => 'Sessão protegida com conexão segura', 'invalidCredentials' => 'Usuário ou senha inválidos.',
+        'passwordPlaceholder' => 'Sua senha', 'submit' => 'Acessar painel', 'secureSession' => 'Sessão protegida com conexão segura', 'invalidCredentials' => 'Usuário ou senha inválidos.', 'tooManyAttempts' => 'Muitas tentativas de acesso. Aguarde um minuto e tente novamente.',
     ],
     'status' => ['valid' => 'Válida', 'disabled' => 'Desativada', 'inactive' => 'Inativa', 'expired' => 'Expirada'],
     'settings' => [

@@ -7,7 +7,7 @@ Servidor de licenças e atualizações do tema Dooplay, refeito em CodeIgniter 4
 - PHP 8.2 ou superior.
 - MySQL 5.7+ ou MariaDB compatível, com banco vazio e usuário dedicado.
 - Extensões PHP `mysqli`, `intl`, `mbstring` e `zip` habilitadas. `curl` habilitada para consultar e baixar Releases do GitHub pelo painel; o envio manual continua disponível sem ela.
-- HTTPS recomendado para painel e APIs.
+- HTTPS é obrigatório em produção; o instalador detecta a URL HTTPS e configura redirecionamento e cookies seguros. Use HTTP apenas em desenvolvimento local.
 
 ## Instalação no DirectAdmin
 
@@ -19,6 +19,8 @@ Servidor de licenças e atualizações do tema Dooplay, refeito em CodeIgniter 4
 6. Guarde o token da API administrativa que aparece ao concluir. Entre em `/admin/licenses` para cadastrar e administrar licenças; `/admin` mostra os indicadores do servidor.
 
 O instalador cria as tabelas e grava `.env` e `install.lock` na raiz privada da aplicação. O PHP precisa poder gravar nessa raiz e em `writable/` durante a instalação. Depois de instalar, retire a permissão de escrita da raiz se não for mais necessária; mantenha `writable/` gravável pelo PHP.
+
+As configurações de hospedagem, como URL e banco, ficam em `.env`. Atualizações pelo painel também atualizam `app/Config/App.php` e `app/Config/Database.php`; mantenha ajustes locais dessas configurações em `.env`, não em cópias editadas dos arquivos do projeto.
 
 Não é necessário executar Composer na hospedagem. Se a extração pelo Gerenciador de Arquivos do DirectAdmin falhar, use SSH na pasta `public_html`:
 
@@ -44,6 +46,14 @@ Não use `777`. Se `chmod` retornar `Operation not permitted`, peça à hospedag
 - Para o painel, acesse `/admin`; o token da API é mostrado após a instalação e no painel autenticado.
 - Para pesquisar, filtrar, paginar, criar ou ativar/desativar licenças, acesse `/admin/licenses`.
 
+## Checklist de produção
+
+- Confirme que a raiz pública do domínio aponta para `public/`, que HTTPS funciona e que HTTP redireciona para HTTPS.
+- Confirme que `.env` e `writable/` não podem ser baixados pelo navegador.
+- Configure backups automáticos do banco e dos arquivos e faça um ensaio de restauração antes de atualizar o servidor principal.
+- Mantenha uma instalação de homologação com as mesmas versões de PHP e banco para validar atualizações e chamadas do Dooplay.
+- Mantenha `writable/` disponível para sessões, limitação de tentativas de login, registros e backups de atualização.
+
 ## Endpoints
 
 - API de licenças do tema: `/?edd_action=activate_license`. Também aceita `check_license`, `deactivate_license`, `get_version` e `download_package`, mantendo os parâmetros `license` e `url` do tema.
@@ -58,7 +68,7 @@ Se a hospedagem bloquear conexões HTTPS de saída ou não tiver a extensão PHP
 Na primeira versão que introduz o atualizador, instalações anteriores precisam receber uma única atualização de arquivos por SSH/DirectAdmin. Envie o ZIP para `public_html` e execute o comando abaixo nessa pasta. Ele atualiza o código e as dependências, mantendo `.env`, `install.lock` e `writable/` intactos. Depois dessa atualização inicial, as próximas podem ser feitas pelo painel.
 
 ```sh
-  unzip -o key-server-v0.1.0-beta.20.zip app public vendor composer.json composer.lock env LICENSE preload.php README.md spark VERSION
+  unzip -o key-server-v0.1.0-beta.21.zip app public vendor composer.json composer.lock env LICENSE preload.php README.md spark VERSION
 ```
 
 O banco, `.env`, `install.lock`, `writable/` e `releases/` são preservados durante a atualização. As atualizações não executam o instalador novamente. Mantenha espaço livre em disco para o pacote temporário e o backup. O PHP precisa poder gravar nos arquivos da aplicação e em `writable/`; se a hospedagem bloquear isso, envie a atualização por SSH ou peça ao suporte para ajustar o proprietário/permissões.

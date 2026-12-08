@@ -22,6 +22,11 @@ class Admin extends Controller
     public function login(): string|\CodeIgniter\HTTP\RedirectResponse
     {
         helper('form');
+        $loginBucket = 'admin-login:' . hash('sha256', $this->request->getIPAddress());
+        if (! service('throttler')->check($loginBucket, 8, 60)) {
+            return view('admin/login', ['csrf' => csrf_field(), 'error' => lang('Admin.login.tooManyAttempts')]);
+        }
+
         $username = trim((string) $this->request->getPost('username'));
         $password = (string) $this->request->getPost('password');
         $user = db_connect()->table('admin_users')->where('username', $username)->get()->getRowArray();
