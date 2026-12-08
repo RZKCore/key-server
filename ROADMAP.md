@@ -129,12 +129,16 @@ Transformar o painel em uma área administrativa profissional, com uma página d
 - Transferir para esta página o envio do ZIP que hoje aparece no painel principal.
 - Mostrar versão instalada, arquivo selecionado, limite de upload, migrações, backups e histórico.
 - Consultar as Releases oficiais do GitHub no servidor, mostrar a versão mais nova e instalar o pacote oficial com conferência da tag e do SHA-256 quando disponível.
+- **Regra obrigatória: nunca saltar uma Release instalável publicada no canal selecionado.** Determinar a Release imediatamente seguinte à versão instalada e instalar somente essa; após sucesso, oferecer a próxima. A rotina atual que escolhe a maior versão precisa ser substituída.
+- Se a Release seguinte estiver fora da resposta paginada, sem pacote oficial, com tag/hash inválido ou falhar na instalação/migração, parar a sequência e exibir erro; não permitir instalar versões posteriores como atalho. Tratar os canais estável e pré-lançamento separadamente.
 - Manter envio manual como alternativa quando a hospedagem não permitir conexões de saída.
 - Confirmar a versão do pacote antes de aplicar e bloquear envios duplicados durante o processo.
 - Manter `.env`, `install.lock`, banco, `writable/` e pacotes do tema intactos.
 - Mostrar instruções de recuperação quando permissões da hospedagem impedirem a atualização.
 
 **Concluída quando:** atualizar o Key Server é uma tarefa isolada, rastreável e não exige reinstalação.
+
+**Aceite da sequência:** havendo Releases instaláveis `A`, `B` e `C`, uma instalação em `A` só pode instalar `B`; `C` só aparece depois que `B` conclui. Se `B` não puder ser validada ou instalada, a sequência para em `B`.
 
 ### Fase 10 — Configurações e segurança
 
@@ -156,6 +160,7 @@ Transformar o painel em uma área administrativa profissional, com uma página d
 4. Rotas de escrita exigem sessão administrativa e proteção CSRF; API continua protegida por Bearer token.
 5. Listas usam paginação no servidor e escapam todo conteúdo vindo do banco.
 6. Cada fase é publicada como uma Release instalável e inclui instruções de atualização e recuperação.
+7. Atualizadores consultados no GitHub instalam Releases instaláveis na ordem publicada dentro do canal; nunca saltam uma Release ausente, inválida ou que falhou.
 
 ## Estado atual
 
