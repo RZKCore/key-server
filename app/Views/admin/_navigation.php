@@ -7,6 +7,7 @@ $items = [
     ['logs', 'admin/logs', '≡', 'Admin.navigation.logs'],
     ['blocked', 'admin/blocked-targets', '⊘', 'Admin.navigation.blocked'],
     ['theme', 'admin/theme', '◈', 'Admin.navigation.theme'],
+    ['products', 'admin/products', '▣', 'Admin.navigation.products'],
     ['updates', 'admin/updates', '↻', 'Admin.navigation.updates'],
     ['integrations', 'admin/integrations', '⌘', 'Admin.navigation.integrations'],
     ['settings', 'admin/settings', '⚙', 'Admin.navigation.settings'],

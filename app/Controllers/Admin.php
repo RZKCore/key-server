@@ -134,6 +134,7 @@ class Admin extends Controller
         return view('admin/licenses', [
             'username' => session()->get('admin_username'),
             'licenses' => $licenses,
+            'products' => $db->table('theme_products')->where('active', 1)->orderBy('name')->get()->getResultArray(),
             'count' => $count,
             'page' => $page,
             'totalPages' => $totalPages,
@@ -676,6 +677,165 @@ class Admin extends Controller
         ]);
     }
 
+    public function products(): string|\CodeIgniter\HTTP\RedirectResponse
+    {
+        if (! $this->isAdminAuthenticated()) return redirect()->to(site_url('admin/login'));
+        return view('admin/products', [
+            'username' => session()->get('admin_username'),
+            'products' => db_connect()->table('theme_products')->orderBy('name')->get()->getResultArray(),
+            'csrf' => csrf_field(),
+            'version' => trim((string) @file_get_contents(ROOTPATH . 'VERSION')) ?: lang('Admin.common.unknownVersion'),
+        ]);
+    }
+
+    public function saveProduct(): \CodeIgniter\HTTP\RedirectResponse
+    {
+        if (! $this->isAdminAuthenticated()) return redirect()->to(site_url('admin/login'));
+        $slug = strtolower(trim((string) $this->request->getPost('product_slug')));
+        $name = trim((string) $this->request->getPost('name'));
+        $version = trim((string) $this->request->getPost('version'));
+        $infoUrl = trim((string) $this->request->getPost('info_url'));
+        $externalUrl = trim((string) $this->request->getPost('package_url'));
+        $changelog = trim((string) $this->request->getPost('changelog'));
+        $validUrl = static fn (string $url): bool => $url === '' || (filter_var($url, FILTER_VALIDATE_URL) !== false && in_array(strtolower((string) parse_url($url, PHP_URL_SCHEME)), ['http', 'https'], true));
+        if (! preg_match('/^[a-z0-9][a-z0-9_-]{0,47}$/D', $slug) || $name === '' || mb_strlen($name) > 128
+            || ! preg_match('/^[A-Za-z0-9][A-Za-z0-9._+-]{0,31}$/D', $version) || ! $validUrl($infoUrl) || ! $validUrl($externalUrl) || mb_strlen($changelog) > 20000) {
+            session()->setFlashdata('admin_error', 'Confira slug, nome, versão e URLs do produto.');
+            return redirect()->to(site_url('admin/products'));
+        }
+        $db = db_connect();
+        $existing = $db->table('theme_products')->where('product_slug', $slug)->get()->getRowArray();
+        $packageFile = basename((string) ($existing['package_file'] ?? ''));
+        $packageUrl = $externalUrl ?: (string) ($existing['package_url'] ?? '');
+        $upload = $this->request->getFile('package');
+        $movedPath = null;
+        if ($upload && $upload->getError() !== UPLOAD_ERR_NO_FILE) {
+            if (! $upload->isValid() || strtolower($upload->getClientExtension()) !== 'zip' || $upload->getSize() > 100 * 1024 * 1024) {
+                session()->setFlashdata('admin_error', 'Envie um ZIP válido de até 100 MB.');
+                return redirect()->to(site_url('admin/products'));
+            }
+            $zip = new \ZipArchive();
+            if ($zip->open($upload->getTempName()) !== true || $zip->numFiles < 1) {
+                session()->setFlashdata('admin_error', 'O arquivo enviado não é um ZIP válido.');
+                return redirect()->to(site_url('admin/products'));
+            }
+            $zip->close();
+            $hash = hash_file('sha256', $upload->getTempName());
+            $packageFile = $slug . '-' . preg_replace('/[^A-Za-z0-9._-]/', '-', $version) . '-' . substr((string) $hash, 0, 12) . '.zip';
+            $releaseDir = ROOTPATH . 'releases';
+            if (! is_dir($releaseDir) && ! @mkdir($releaseDir, 0750, true) && ! is_dir($releaseDir)) {
+                session()->setFlashdata('admin_error', 'Não foi possível criar a pasta de pacotes.');
+                return redirect()->to(site_url('admin/products'));
+            }
+            if (! $upload->move($releaseDir, $packageFile, true)) {
+                session()->setFlashdata('admin_error', 'Não foi possível salvar o ZIP.');
+                return redirect()->to(site_url('admin/products'));
+            }
+            $movedPath = $releaseDir . DIRECTORY_SEPARATOR . $packageFile;
+            $packageUrl = '';
+        }
+        $row = ['product_slug' => $slug, 'name' => $name, 'version' => $version, 'info_url' => $infoUrl,
+            'changelog' => $changelog, 'package_file' => $packageFile, 'package_url' => $packageUrl,
+            'github_owner' => preg_match('/^[A-Za-z0-9-]{1,39}$/D', (string) $this->request->getPost('github_owner')) ? (string) $this->request->getPost('github_owner') : '',
+            'github_repo' => preg_match('/^[A-Za-z0-9._-]{1,100}$/D', (string) $this->request->getPost('github_repo')) ? (string) $this->request->getPost('github_repo') : '',
+            'github_prefix' => preg_match('/^[A-Za-z0-9._-]{1,80}$/D', (string) $this->request->getPost('github_prefix')) ? (string) $this->request->getPost('github_prefix') : '',
+            'active' => $this->request->getPost('active') === '1' ? 1 : 0];
+        try {
+            if ($existing) $db->table('theme_products')->where('product_slug', $slug)->update($row);
+            else $db->table('theme_products')->insert($row);
+            if ($slug === 'dooplay') {
+                foreach (['theme_version' => $version, 'theme_url' => $infoUrl, 'package_url' => $packageUrl, 'package_file' => $packageFile, 'changelog' => $changelog] as $settingKey => $settingValue) {
+                    $found = $db->table('app_settings')->where('setting_key', $settingKey)->countAllResults();
+                    if ($found) $db->table('app_settings')->where('setting_key', $settingKey)->update(['setting_value' => $settingValue]);
+                    else $db->table('app_settings')->insert(['setting_key' => $settingKey, 'setting_value' => $settingValue]);
+                }
+            }
+            session()->setFlashdata('admin_message', 'Produto salvo. As licenças e a publicação ficam vinculadas ao slug ' . $slug . '.');
+        } catch (\Throwable $exception) {
+            if ($movedPath && is_file($movedPath)) @unlink($movedPath);
+            log_message('error', 'Falha ao salvar produto {slug}: {message}', ['slug' => $slug, 'message' => $exception->getMessage()]);
+            session()->setFlashdata('admin_error', 'Não foi possível salvar o produto.');
+        }
+        return redirect()->to(site_url('admin/products'));
+    }
+
+    public function importProductFromGitHub(): \CodeIgniter\HTTP\RedirectResponse
+    {
+        if (! $this->isAdminAuthenticated()) return redirect()->to(site_url('admin/login'));
+        $slug = trim((string) $this->request->getPost('product_slug'));
+        $db = db_connect();
+        $product = $db->table('theme_products')->where('product_slug', $slug)->get()->getRowArray();
+        $temporaryPath = null;
+        try {
+            if (! $product || ! $product['github_owner'] || ! $product['github_repo'] || ! $product['github_prefix']) {
+                throw new \RuntimeException('Configure o repositório e o prefixo do ZIP deste produto primeiro.');
+            }
+            $manager = new \App\Libraries\ThemeGitHubReleaseManager();
+            $release = $manager->latestFor($product['github_owner'], $product['github_repo'], $product['github_prefix']);
+            $temporaryPath = $manager->download($release);
+            $this->validateProductReleaseZip($temporaryPath, $slug);
+            $hash = hash_file('sha256', $temporaryPath);
+            if (! is_string($hash) || $hash === '') throw new \RuntimeException(lang('Admin.theme.githubPackageInvalid'));
+            $packageFile = $slug . '-' . preg_replace('/[^A-Za-z0-9._-]/', '-', $release['version']) . '-' . substr($hash, 0, 12) . '.zip';
+            $directory = ROOTPATH . 'releases';
+            if (! is_dir($directory) && ! @mkdir($directory, 0750, true) && ! is_dir($directory)) throw new \RuntimeException(lang('Admin.theme.mkdirFailed'));
+            $destination = $directory . DIRECTORY_SEPARATOR . $packageFile;
+            if (! @rename($temporaryPath, $destination)) throw new \RuntimeException(lang('Admin.theme.savePackageFailed'));
+            $temporaryPath = null;
+            @chmod($destination, 0640);
+            try {
+                $db->table('theme_products')->where('product_slug', $slug)->update([
+                    'version' => $release['version'],
+                    'info_url' => 'https://github.com/' . rawurlencode($product['github_owner']) . '/' . rawurlencode($product['github_repo']) . '/releases/tag/' . rawurlencode($release['tag']),
+                    'changelog' => $release['notes'], 'package_url' => '', 'package_file' => $packageFile,
+                ]);
+                if ($slug === 'dooplay') {
+                    foreach (['theme_version' => $release['version'], 'theme_url' => 'https://github.com/' . rawurlencode($product['github_owner']) . '/' . rawurlencode($product['github_repo']) . '/releases/tag/' . rawurlencode($release['tag']), 'package_url' => '', 'package_file' => $packageFile, 'changelog' => $release['notes']] as $settingKey => $settingValue) {
+                        $db->table('app_settings')->where('setting_key', $settingKey)->update(['setting_value' => $settingValue]);
+                    }
+                }
+            } catch (\Throwable $exception) {
+                @unlink($destination);
+                throw $exception;
+            }
+            session()->setFlashdata('admin_message', 'Importada versão ' . $release['version'] . ' para ' . $product['name'] . '.');
+        } catch (\Throwable $exception) {
+            if (is_string($temporaryPath) && is_file($temporaryPath)) @unlink($temporaryPath);
+            log_message('error', 'Falha ao importar GitHub para produto {slug}: {message}', ['slug' => $slug, 'message' => $exception->getMessage()]);
+            session()->setFlashdata('admin_error', $exception->getMessage());
+        }
+        return redirect()->to(site_url('admin/products'));
+    }
+
+    private function validateProductReleaseZip(string $path, string $slug): void
+    {
+        $zip = new \ZipArchive();
+        if ($zip->open($path) !== true || $zip->numFiles < 2 || $zip->numFiles > 20000) throw new \RuntimeException(lang('Admin.theme.githubPackageInvalid'));
+        $prefix = $slug . '/';
+        $found = false;
+        $expanded = 0;
+        for ($i = 0; $i < $zip->numFiles; $i++) {
+            $name = $zip->getNameIndex($i);
+            if (! is_string($name) || str_contains($name, "\0")) { $zip->close(); throw new \RuntimeException(lang('Admin.theme.githubPackageInvalid')); }
+            $name = str_replace('\\', '/', $name);
+            if (str_starts_with($name, '/') || str_contains($name, ':') || preg_match('~(?:^|/)\.\.(?:/|$)~', $name) || ! str_starts_with($name, $prefix)) {
+                $zip->close();
+                throw new \RuntimeException(lang('Admin.theme.githubPackageInvalid'));
+            }
+            $opsys = 0; $attributes = 0;
+            if ($zip->getExternalAttributesIndex($i, $opsys, $attributes) && $opsys === \ZipArchive::OPSYS_UNIX && (($attributes >> 16) & 0170000) === 0120000) {
+                $zip->close();
+                throw new \RuntimeException(lang('Admin.theme.githubPackageInvalid'));
+            }
+            $stat = $zip->statIndex($i);
+            $expanded += (int) ($stat['size'] ?? 0);
+            if ($expanded > 400 * 1024 * 1024) { $zip->close(); throw new \RuntimeException(lang('Admin.theme.githubPackageInvalid')); }
+            $found = true;
+        }
+        $zip->close();
+        if (! $found) throw new \RuntimeException(lang('Admin.theme.githubPackageInvalid'));
+    }
+
     public function saveTheme(): \CodeIgniter\HTTP\RedirectResponse
     {
         if (! $this->isAdminAuthenticated()) {
@@ -757,6 +917,10 @@ class Admin extends Controller
                     $db->table('app_settings')->insert(['setting_key' => $key, 'setting_value' => $value]);
                 }
             }
+            $db->table('theme_products')->where('product_slug', 'dooplay')->update([
+                'version' => $themeVersion, 'info_url' => $themeUrl, 'package_url' => $storedPackageUrl,
+                'package_file' => $packageFile, 'changelog' => $changelog,
+            ]);
             if ($db->transStatus() === false) {
                 throw new \RuntimeException('O banco recusou as configurações da versão.');
             }
@@ -820,6 +984,10 @@ class Admin extends Controller
                         $db->table('app_settings')->insert(['setting_key' => $key, 'setting_value' => $value]);
                     }
                 }
+                $db->table('theme_products')->where('product_slug', 'dooplay')->update([
+                    'version' => $release['version'], 'info_url' => $settings['theme_url'],
+                    'package_url' => '', 'package_file' => $packageFile, 'changelog' => $release['notes'],
+                ]);
                 if ($db->transStatus() === false) {
                     throw new \RuntimeException(lang('Admin.theme.saveFailed'));
                 }
@@ -992,7 +1160,7 @@ class Admin extends Controller
         fwrite($stream, "\xEF\xBB\xBF");
         fputcsv($stream, lang('Admin.licenses.csvHeaders'));
         foreach ($rows as $row) {
-            $values = [(string) $row['id'], $row['license_key'], $row['customer_name'], $row['customer_email'], $row['status'], (string) $row['license_limit'], $row['expires_at'] ?? lang('Admin.licenses.lifetimeCsv'), $row['payment_id'], $row['created_at']];
+            $values = [(string) $row['id'], $row['license_key'], $row['product_slug'] ?? 'dooplay', $row['customer_name'], $row['customer_email'], $row['status'], (string) $row['license_limit'], $row['expires_at'] ?? lang('Admin.licenses.lifetimeCsv'), $row['payment_id'], $row['created_at']];
             foreach ($values as &$value) {
                 if (preg_match('/^[\\s]*[=+@-]/u', $value)) $value = "'" . $value;
             }
@@ -1012,6 +1180,7 @@ class Admin extends Controller
                 ->like('license_key', $query)
                 ->orLike('customer_name', $query)
                 ->orLike('customer_email', $query)
+                ->orLike('product_slug', $query)
                 ->orLike('payment_id', $query)
                 ->groupEnd();
         }
@@ -1144,10 +1313,11 @@ class Admin extends Controller
         if (! $this->isAdminAuthenticated()) return redirect()->to(site_url('admin/login'));
 
         $key = trim((string) $this->request->getPost('license_key'));
+        $productSlug = trim((string) $this->request->getPost('product_slug')) ?: 'dooplay';
         $limit = filter_var($this->request->getPost('license_limit'), FILTER_VALIDATE_INT);
         $days = filter_var($this->request->getPost('days'), FILTER_VALIDATE_INT);
-        if ($key === '') $key = 'DOO-' . strtoupper(bin2hex(random_bytes(16)));
-        if (strlen($key) > 128 || preg_match('/[\x00-\x1F\x7F]/', $key) || $limit === false || $limit < 0 || $days === false || $days < 0 || $days > 36500) {
+        if ($key === '') $key = strtoupper(substr($productSlug, 0, 3)) . '-' . strtoupper(bin2hex(random_bytes(16)));
+        if (! preg_match('/^[a-z0-9][a-z0-9_-]{0,47}$/D', $productSlug) || ! db_connect()->table('theme_products')->where(['product_slug' => $productSlug, 'active' => 1])->countAllResults() || strlen($key) > 128 || preg_match('/[\x00-\x1F\x7F]/', $key) || $limit === false || $limit < 0 || $days === false || $days < 0 || $days > 36500) {
             session()->setFlashdata('admin_error', lang('Admin.licenseDetail.invalidCreateInput'));
             return redirect()->to(site_url('admin/licenses'));
         }
@@ -1155,6 +1325,7 @@ class Admin extends Controller
         try {
             db_connect()->table('licenses')->insert([
                 'license_key' => $key,
+                'product_slug' => $productSlug,
                 'status' => 'valid',
                 'license_limit' => $limit,
                 'expires_at' => $expiry,

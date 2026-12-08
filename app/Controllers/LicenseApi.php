@@ -26,6 +26,10 @@ class LicenseApi extends Controller
             return redirect()->to(site_url('admin/login'));
         }
         $key = $this->stringValue($input['license'] ?? '') ?? '';
+        $productSlug = $this->stringValue($input['product'] ?? 'dooplay') ?? 'dooplay';
+        if (! preg_match('/^[a-z0-9][a-z0-9_-]{0,47}$/D', $productSlug)) {
+            return $this->json(['license' => 'invalid', 'error' => 'invalid_product'], 400);
+        }
         $site = $this->normalizeSiteUrl($this->stringValue($input['url'] ?? null));
         if ($site === '') {
             return $this->json(['license' => 'invalid', 'error' => 'invalid_site_url'], 400);
@@ -45,7 +49,7 @@ class LicenseApi extends Controller
             }
 
             if (in_array($action, ['get_companion_version', 'download_companion_package'], true)) {
-                if ($key === '' || $this->activeLicenseForSite($key, $site) === null) {
+                if ($productSlug !== 'dooplay' || $key === '' || $this->activeLicenseForSite($key, $site, 'dooplay') === null) {
                     $this->logAction($key ?: 'anonymous', $action, $site, 'denied');
                     return $this->json(['error' => 'invalid_license'], 403);
                 }
@@ -89,28 +93,35 @@ class LicenseApi extends Controller
             }
 
             if ($action === 'get_version') {
-                $settings = $this->settings();
+                $settings = $this->productSettings($productSlug);
+                if ($settings === null) {
+                    $this->logAction($key ?: 'anonymous', $action, $site, 'unknown_product');
+                    return $this->json(['error' => 'product_not_found'], 404);
+                }
                 $package = '';
                 $packageFile = basename((string) ($settings['package_file'] ?? ''));
                 $externalPackage = (string) ($settings['package_url'] ?? '');
                 if (($packageFile !== '' || $externalPackage !== '') && $key !== '') {
-                    $license = $db->table('licenses')->where('license_key', $key)->get()->getRowArray();
+                    $license = $db->table('licenses')->where(['license_key' => $key, 'product_slug' => $productSlug])->get()->getRowArray();
                     if ($license && $this->status($license) === 'valid') {
-                        $package = site_url('/?edd_action=download_package&license=' . rawurlencode($key));
+                        $package = site_url('/?edd_action=download_package&license=' . rawurlencode($key) . '&product=' . rawurlencode($productSlug));
                     }
                 }
                 $sha = $packageFile !== '' && is_file(ROOTPATH . 'releases/' . $packageFile) ? hash_file('sha256', ROOTPATH . 'releases/' . $packageFile) : '';
                 $changelog = (string) ($settings['changelog'] ?? '');
                 $this->logAction($key ?: 'anonymous', $action, $site, 'ok');
-                return $this->json(['new_version' => $settings['theme_version'] ?? '1.0.0', 'url' => $settings['theme_url'] ?? '', 'package' => $package, 'sha256' => $sha, 'changelog' => $changelog, 'sections' => ['changelog' => nl2br(esc($changelog))]]);
+                return $this->json(['new_version' => $settings['version'] ?? '1.0.0', 'url' => $settings['info_url'] ?? '', 'package' => $package, 'sha256' => $sha, 'changelog' => $changelog, 'sections' => ['changelog' => nl2br(esc($changelog))]]);
             }
 
             if ($action === 'download_package') {
-                $settings = $this->settings();
+                $settings = $this->productSettings($productSlug);
+                if ($settings === null) {
+                    return $this->json(['error' => 'product_not_found'], 404);
+                }
                 $license = $this->findLicense($key);
                 $file = basename((string) ($settings['package_file'] ?? ''));
                 $path = ROOTPATH . 'releases/' . $file;
-                if ($key === '' || !$license || $this->status($license) !== 'valid') {
+                if ($key === '' || !$license || ($license['product_slug'] ?? 'dooplay') !== $productSlug || $this->status($license) !== 'valid') {
                     $this->logAction($key, $action, $site, 'denied');
                     return $this->json(['error' => 'invalid_license'], 403);
                 }
@@ -132,7 +143,7 @@ class LicenseApi extends Controller
             if ($action === '' || $key === '') {
                 return $this->json(['license' => 'invalid', 'error' => 'missing_parameters'], 400);
             }
-            $license = $this->findLicense($key);
+            $license = $db->table('licenses')->where(['license_key' => $key, 'product_slug' => $productSlug])->get()->getRowArray();
             if (!$license) {
                 $this->logAction($key, $action, $site, 'invalid');
                 return $this->json(['license' => 'invalid', 'site_count' => 0, 'license_limit' => 0]);
@@ -226,12 +237,16 @@ class LicenseApi extends Controller
                 return $this->json(['ok' => false, 'error' => 'invalid_license_settings'], 400);
             }
             $expiry = $days > 0 ? date('Y-m-d 23:59:59', strtotime('+' . $days . ' days')) : null;
+            $productSlug = is_string($input['product'] ?? null) ? trim($input['product']) : 'dooplay';
+            if (! preg_match('/^[a-z0-9][a-z0-9_-]{0,47}$/D', $productSlug) || ! $db->table('theme_products')->where(['product_slug' => $productSlug, 'active' => 1])->countAllResults()) {
+                return $this->json(['ok' => false, 'error' => 'invalid_product'], 400);
+            }
             try {
-                $db->table('licenses')->insert(['license_key' => $key, 'status' => 'valid', 'license_limit' => $limit, 'expires_at' => $expiry]);
+                $db->table('licenses')->insert(['license_key' => $key, 'product_slug' => $productSlug, 'status' => 'valid', 'license_limit' => $limit, 'expires_at' => $expiry]);
             } catch (Throwable) {
                 return $this->json(['ok' => false, 'error' => 'license_key_exists'], 409);
             }
-            return $this->json(['ok' => true, 'license_key' => $key, 'license_limit' => $limit, 'expires_at' => $expiry]);
+            return $this->json(['ok' => true, 'license_key' => $key, 'product' => $productSlug, 'license_limit' => $limit, 'expires_at' => $expiry]);
         }
         if ($key === '' || strlen($key) > 128 || preg_match('/[\x00-\x1F\x7F]/', $key)) {
             return $this->json(['ok' => false, 'error' => 'invalid_license_key'], 400);
@@ -285,9 +300,9 @@ class LicenseApi extends Controller
         return db_connect()->table('licenses')->where('license_key', $key)->get()->getRowArray();
     }
 
-    private function activeLicenseForSite(string $key, string $site): ?array
+    private function activeLicenseForSite(string $key, string $site, string $productSlug = 'dooplay'): ?array
     {
-        $license = $this->findLicense($key);
+        $license = db_connect()->table('licenses')->where(['license_key' => $key, 'product_slug' => $productSlug])->get()->getRowArray();
         if (! $license || $this->status($license) !== 'valid') {
             return null;
         }
@@ -325,5 +340,26 @@ class LicenseApi extends Controller
         $settings = [];
         foreach ($rows as $row) $settings[$row['setting_key']] = $row['setting_value'];
         return $settings;
+    }
+
+    /** Product-specific publication, with app_settings fallback for legacy Dooplay installs. */
+    private function productSettings(string $slug): ?array
+    {
+        $db = db_connect();
+        if ($db->tableExists('theme_products')) {
+            $product = $db->table('theme_products')->where(['product_slug' => $slug, 'active' => 1])->get()->getRowArray();
+            if ($product) {
+                return $product;
+            }
+        }
+        if ($slug !== 'dooplay') {
+            return null;
+        }
+        $legacy = $this->settings();
+        return [
+            'version' => $legacy['theme_version'] ?? '1.0.0', 'info_url' => $legacy['theme_url'] ?? '',
+            'package_url' => $legacy['package_url'] ?? '', 'package_file' => $legacy['package_file'] ?? '',
+            'changelog' => $legacy['changelog'] ?? '',
+        ];
     }
 }

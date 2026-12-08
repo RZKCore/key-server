@@ -1,6 +1,6 @@
 # Key Server
 
-Servidor de licenças e atualizações do tema Dooplay, refeito em CodeIgniter 4.7.7. A instalação inicial é feita pelo navegador. O pacote de hospedagem precisa incluir a pasta `vendor/`; o código-fonte do GitHub, sozinho, não contém as dependências.
+Servidor de licenças e atualizações para vários temas WordPress, refeito em CodeIgniter 4.7.7. A instalação inicial é feita pelo navegador. O pacote de hospedagem precisa incluir a pasta vendor/; o código-fonte do GitHub, sozinho, não contém as dependências.
 
 ## Requisitos
 
@@ -83,3 +83,9 @@ O banco, `.env`, `install.lock`, `writable/` e `releases/` são preservados dura
 O registro de histórico e as migrações são mantidos em tabelas próprias. Instalações novas já as criam; instalações anteriores recebem as tabelas na primeira atualização.
 
 Ao publicar uma tag `vMAJOR.MINOR.PATCH`, o GitHub Actions monta o ZIP completo de instalação do Key Server e anexa o arquivo à Release correspondente. O tema Dooplay privado também cria um ZIP `dooplay-VERSAO.zip` em cada Release; o Key Server pode importar esse pacote sem upload manual.
+
+## Vários temas e produtos
+
+A migração 202612080001_add_theme_products copia a publicação atual para o produto Dooplay e mantém todas as licenças existentes vinculadas a ele. As novas licenças são separadas por produto. Acesse /admin/products para adicionar um tema, definir slug permanente, nome, versão, changelog e pacote. O ZIP pode ser enviado manualmente ou importado de um Release privado do GitHub, configurando owner, repositório e prefixo do arquivo. Configure um token fine-grained com leitura de conteúdo no ambiente privado do servidor usando KEYSERVER_THEME_GITHUB_TOKEN. Nunca coloque esse token no WordPress.
+
+Nas chamadas de licença e atualização, envie product com o slug em todos os pedidos: activate_license, check_license, deactivate_license, get_version e download_package. Exemplo: /?edd_action=get_version&product=zetaflix. Quando product for omitido, o servidor usa dooplay para preservar compatibilidade com o tema e as chaves existentes. Não renomeie o slug depois de criar chaves ou integrar um tema.

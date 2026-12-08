@@ -16,6 +16,9 @@ $routes->post('admin/blocked-targets/(:num)/remove', 'Admin::removeBlockedTarget
 $routes->get('admin/theme', 'Admin::theme');
 $routes->post('admin/theme', 'Admin::saveTheme');
 $routes->post('admin/theme/github', 'Admin::importThemeFromGitHub');
+$routes->get('admin/products', 'Admin::products');
+$routes->post('admin/products/save', 'Admin::saveProduct');
+$routes->post('admin/products/github', 'Admin::importProductFromGitHub');
 $routes->get('admin/integrations', 'Admin::integrations');
 $routes->post('admin/integrations/token', 'Admin::revealApiToken');
 $routes->post('admin/integrations/rotate', 'Admin::rotateApiToken');

@@ -7,7 +7,6 @@ use Throwable;
 
 class ThemeGitHubReleaseManager
 {
-    private const API = 'https://api.github.com/repos/RZKCore/dooplay_by_rzkcore';
     private const MAX_BYTES = 100 * 1024 * 1024;
 
     public function configured(): bool
@@ -18,18 +17,27 @@ class ThemeGitHubReleaseManager
     /** @return array{tag:string,version:string,name:string,asset_url:string,size:int,digest:string,notes:string,prerelease:bool} */
     public function latest(): array
     {
-        return $this->latestAsset('dooplay-');
+        return $this->latestFor('RZKCore', 'dooplay_by_rzkcore', 'dooplay-');
+    }
+
+    public function latestFor(string $owner, string $repository, string $prefix): array
+    {
+        if (! preg_match('/^[A-Za-z0-9-]{1,39}$/D', $owner) || ! preg_match('/^[A-Za-z0-9._-]{1,100}$/D', $repository)
+            || ! preg_match('/^[A-Za-z0-9._-]{1,80}$/D', $prefix)) {
+            throw new RuntimeException(lang('Admin.theme.githubPackageInvalid'));
+        }
+        return $this->latestAsset('https://api.github.com/repos/' . rawurlencode($owner) . '/' . rawurlencode($repository), $owner, $repository, $prefix);
     }
 
     /** @return array{tag:string,version:string,name:string,asset_url:string,size:int,digest:string,notes:string,prerelease:bool} */
     public function latestCompanion(): array
     {
-        return $this->latestAsset('rzk-dooplay-companion-');
+        return $this->latestFor('RZKCore', 'dooplay_by_rzkcore', 'rzk-dooplay-companion-');
     }
 
-    private function latestAsset(string $prefix): array
+    private function latestAsset(string $api, string $owner, string $repository, string $prefix): array
     {
-        $releases = $this->request(self::API . '/releases?per_page=30');
+        $releases = $this->request($api . '/releases?per_page=30');
         if (! is_array($releases)) {
             throw new RuntimeException(lang('Admin.theme.githubInvalidResponse'));
         }
@@ -50,7 +58,7 @@ class ThemeGitHubReleaseManager
                     continue;
                 }
                 $size = (int) ($asset['size'] ?? 0);
-                if ($size < 1 || $size > self::MAX_BYTES || ! $this->isOfficialApiUrl($asset['url'])) {
+                if ($size < 1 || $size > self::MAX_BYTES || ! $this->isOfficialApiUrl($asset['url'], $owner, $repository)) {
                     continue;
                 }
                 $found[] = [
@@ -62,6 +70,8 @@ class ThemeGitHubReleaseManager
                     'digest' => is_string($asset['digest'] ?? null) ? $asset['digest'] : '',
                     'notes' => is_string($release['body'] ?? null) ? mb_substr($release['body'], 0, 20000) : '',
                     'prerelease' => (bool) ($release['prerelease'] ?? false),
+                    'owner' => $owner,
+                    'repository' => $repository,
                 ];
                 break;
             }
@@ -77,7 +87,7 @@ class ThemeGitHubReleaseManager
     public function download(array $release): string
     {
         if (! isset($release['asset_url'], $release['size'], $release['version'], $release['digest'])
-            || ! $this->isOfficialApiUrl((string) $release['asset_url'])) {
+            || ! $this->isOfficialApiUrl((string) $release['asset_url'], (string) ($release['owner'] ?? 'RZKCore'), (string) ($release['repository'] ?? 'dooplay_by_rzkcore'))) {
             throw new RuntimeException(lang('Admin.theme.githubPackageInvalid'));
         }
 
@@ -146,7 +156,7 @@ class ThemeGitHubReleaseManager
                 'allow_redirects' => false,
             ]);
         } catch (Throwable $exception) {
-            log_message('error', 'Falha ao consultar Releases privadas do tema Dooplay: {type}', ['type' => get_class($exception)]);
+            log_message('error', 'Falha ao consultar Release privada do produto: {type}', ['type' => get_class($exception)]);
             throw new RuntimeException(lang('Admin.theme.githubConnectionFailed'));
         }
 
@@ -207,13 +217,13 @@ class ThemeGitHubReleaseManager
         return $body;
     }
 
-    private function isOfficialApiUrl(string $url): bool
+    private function isOfficialApiUrl(string $url, string $owner, string $repository): bool
     {
         $parts = parse_url($url);
         return is_array($parts)
             && strtolower((string) ($parts['scheme'] ?? '')) === 'https'
             && strtolower((string) ($parts['host'] ?? '')) === 'api.github.com'
-            && preg_match('~^/repos/RZKCore/dooplay_by_rzkcore/releases/assets/\d+$~D', (string) ($parts['path'] ?? '')) === 1
+            && preg_match('~^/repos/' . preg_quote($owner, '~') . '/' . preg_quote($repository, '~') . '/releases/assets/\d+$~Di', (string) ($parts['path'] ?? '')) === 1
             && ! isset($parts['user'])
             && ! isset($parts['pass'])
             && ! isset($parts['query'])
