@@ -69,7 +69,7 @@ Se a hospedagem bloquear conexões HTTPS de saída ou não tiver a extensão PHP
 Na primeira versão que introduz o atualizador, instalações anteriores precisam receber uma única atualização de arquivos por SSH/DirectAdmin. Envie o ZIP para `public_html` e execute o comando abaixo nessa pasta. Ele atualiza o código e as dependências, mantendo `.env`, `install.lock` e `writable/` intactos. Depois dessa atualização inicial, as próximas podem ser feitas pelo painel.
 
 ```sh
-  unzip -o key-server-v0.1.0-beta.22.zip app public vendor composer.json composer.lock env LICENSE preload.php README.md spark VERSION
+  unzip -o key-server-v0.1.0-beta.23.zip app public vendor composer.json composer.lock env LICENSE preload.php README.md spark VERSION
 ```
 
 O banco, `.env`, `install.lock`, `writable/` e `releases/` são preservados durante a atualização. As atualizações não executam o instalador novamente. Mantenha espaço livre em disco para o pacote temporário e o backup. O PHP precisa poder gravar nos arquivos da aplicação e em `writable/`; se a hospedagem bloquear isso, envie a atualização por SSH ou peça ao suporte para ajustar o proprietário/permissões.

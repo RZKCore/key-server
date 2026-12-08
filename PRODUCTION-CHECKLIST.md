@@ -1,6 +1,6 @@
 # Homologação do Key Server
 
-Use esta lista em uma instalação de homologação com as mesmas versões de PHP, MySQL/MariaDB e configuração HTTPS do DirectAdmin de produção. A beta21/22 continua sendo uma prévia até completar estas verificações.
+Use esta lista em uma instalação de homologação com as mesmas versões de PHP, MySQL/MariaDB e configuração HTTPS do DirectAdmin de produção. A beta23 corrige o ZIP da beta22, que a instalação beta21 recusava por conter `PRODUCTION-CHECKLIST.md` na raiz do pacote. A versão continua sendo prévia até completar estas verificações.
 
 ## Antes da atualização
 
@@ -10,10 +10,10 @@ Use esta lista em uma instalação de homologação com as mesmas versões de PH
 
 ## Atualizar a instalação existente
 
-1. Entre em `/admin/updates` e instale a Release beta atual pelo ZIP oficial anexado em **Assets**. Não reinstale o sistema.
-2. Confirme a versão no painel e no histórico de atualizações.
+1. Entre em `/admin/updates`, atualize a lista de Releases e instale **0.1.0-beta.23** pelo botão oficial. Se o download automático não funcionar, use o ZIP `key-server-v0.1.0-beta.23.zip` na opção de envio manual. Não instale a beta22 nem reinstale o sistema.
+2. Confirme que o painel mostra `v0.1.0-beta.23`, sem erro de caminho não permitido, e que o histórico registra a atualização.
 3. Confirme que as licenças, ativações, logs, `.env`, `install.lock`, `writable/` e os pacotes Dooplay continuam presentes.
-4. Confirme que o backup da atualização aparece em `writable/updates/backups/` e faça um ensaio de recuperação na cópia de homologação.
+4. Confirme que o backup da atualização aparece em `writable/updates/backups/`. Restaure esse backup em uma cópia separada de homologação e confira que o painel e os dados abrem.
 
 ## Segurança e painel
 
