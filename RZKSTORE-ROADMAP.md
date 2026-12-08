@@ -18,6 +18,8 @@ Evoluir o Key Server para operar a RZKStore como loja de produtos digitais da RZ
 
 ## Fase 1 — arquitetura e proteção da API
 
+**Progresso:** contrato atual documentado em [API-COMPATIBILITY.md](API-COMPATIBILITY.md). A implementação do despacho da home ainda está pendente para ser feita junto com os testes de regressão; as regras de licenciamento/download permanecem sem mudança.
+
 - Separar conceitualmente loja, licenciamento, distribuição de arquivos e painel administrativo.
 - Fazer a raiz servir a loja para navegação normal e encaminhar ações `edd_action` para o handler compatível.
 - Registrar formatos/respostas atuais do Dooplay e Companion como contrato versionado.

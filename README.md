@@ -88,6 +88,8 @@ Ao publicar uma tag `vMAJOR.MINOR.PATCH`, o GitHub Actions monta o ZIP completo 
 
 O suporte atual cobre licenças e distribuição técnica de versões por produto. A evolução para catálogo comercial, pedidos, checkout e pagamentos está detalhada em [RZKSTORE-ROADMAP.md](RZKSTORE-ROADMAP.md), com as evidências e riscos do estado atual em [RZKSTORE-AUDIT.md](RZKSTORE-AUDIT.md). Esses documentos não significam que pagamentos ou loja pública já estejam implementados.
 
+O contrato atual da API para orientar a preservação de compatibilidade está em [API-COMPATIBILITY.md](API-COMPATIBILITY.md).
+
 A migração 202612080001_add_theme_products copia a publicação atual para o produto Dooplay e mantém todas as licenças existentes vinculadas a ele. As novas licenças são separadas por produto. Acesse /admin/products para adicionar um tema, definir slug permanente, nome, versão, changelog e pacote. O ZIP pode ser enviado manualmente ou importado de um Release privado do GitHub, configurando owner, repositório e prefixo do arquivo. Configure um token fine-grained com leitura de conteúdo no ambiente privado do servidor usando KEYSERVER_THEME_GITHUB_TOKEN. Nunca coloque esse token no WordPress.
 
 Nas chamadas de licença e atualização, envie product com o slug em todos os pedidos: activate_license, check_license, deactivate_license, get_version e download_package. Exemplo: /?edd_action=get_version&product=zetaflix. Quando product for omitido, o servidor usa dooplay para preservar compatibilidade com o tema e as chaves existentes. Não renomeie o slug depois de criar chaves ou integrar um tema.
