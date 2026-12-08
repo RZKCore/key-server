@@ -230,14 +230,14 @@ class LicenseApi extends Controller
             if (!is_string($rawKey)) {
                 return $this->json(['ok' => false, 'error' => 'invalid_license_key'], 400);
             }
-            $key = $key ?: 'DOO-' . strtoupper(bin2hex(random_bytes(16)));
+            $productSlug = is_string($input['product'] ?? null) ? trim($input['product']) : 'dooplay';
+            $key = $key ?: strtoupper(substr($productSlug, 0, 3)) . '-' . strtoupper(bin2hex(random_bytes(16)));
             $limit = is_scalar($input['license_limit'] ?? 1) ? filter_var($input['license_limit'] ?? 1, FILTER_VALIDATE_INT) : false;
             $days = is_scalar($input['days'] ?? 0) ? filter_var($input['days'] ?? 0, FILTER_VALIDATE_INT) : false;
             if (strlen($key) > 128 || preg_match('/[\x00-\x1F\x7F]/', $key) || $limit === false || $limit < 0 || $days === false || $days < 0 || $days > 36500) {
                 return $this->json(['ok' => false, 'error' => 'invalid_license_settings'], 400);
             }
             $expiry = $days > 0 ? date('Y-m-d 23:59:59', strtotime('+' . $days . ' days')) : null;
-            $productSlug = is_string($input['product'] ?? null) ? trim($input['product']) : 'dooplay';
             if (! preg_match('/^[a-z0-9][a-z0-9_-]{0,47}$/D', $productSlug) || ! $db->table('theme_products')->where(['product_slug' => $productSlug, 'active' => 1])->countAllResults()) {
                 return $this->json(['ok' => false, 'error' => 'invalid_product'], 400);
             }
