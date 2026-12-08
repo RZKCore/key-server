@@ -22,7 +22,7 @@ O instalador cria as tabelas e grava `.env` e `install.lock` na raiz privada da 
 
 As configurações de hospedagem, como URL e banco, ficam em `.env`. Atualizações pelo painel também atualizam `app/Config/App.php` e `app/Config/Database.php`; mantenha ajustes locais dessas configurações em `.env`, não em cópias editadas dos arquivos do projeto.
 
-Para publicar atualizações do tema diretamente de Releases privadas, crie um token fine-grained do GitHub com acesso somente de leitura ao conteúdo do repositório privado `RZKCore/dooplay_by_rzkcore`. No `.env` da raiz privada, defina `KEYSERVER_THEME_GITHUB_TOKEN=SEU_TOKEN`. Não envie o token ao WordPress nem o coloque em arquivos públicos. Em `/admin/theme`, confira a versão encontrada e use **Importar e publicar Release**; o servidor valida o ZIP, confere a versão interna e o SHA-256 informado pelo GitHub, e passa a entregá-lo após validar a licença. Esse recurso está incluído a partir da beta25.
+Para publicar atualizações do tema diretamente de Releases privadas, crie um token fine-grained do GitHub com acesso somente de leitura ao conteúdo do repositório privado `RZKCore/dooplay_by_rzkcore`. No `.env` da raiz privada, defina `KEYSERVER_THEME_GITHUB_TOKEN=SEU_TOKEN`. Não envie o token ao WordPress nem o coloque em arquivos públicos. Em `/admin/theme`, confira a versão encontrada e use **Importar e publicar Release**; o servidor valida o ZIP, confere a versão interna e o SHA-256 informado pelo GitHub, e passa a entregá-lo após validar a licença. Esse recurso está incluído a partir da versão `0.1.1`.
 
 Não é necessário executar Composer na hospedagem. Se a extração pelo Gerenciador de Arquivos do DirectAdmin falhar, use SSH na pasta `public_html`:
 
