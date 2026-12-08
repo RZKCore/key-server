@@ -112,18 +112,42 @@ final class StorefrontCompatibilityTest extends CIUnitTestCase
         self::assertSame(0, $this->db->table('license_sites')->countAllResults());
     }
 
+    #[RunInSeparateProcess]
+    #[PreserveGlobalState(false)]
+    public function testActivationIsIdempotentAndEnforcesTheSiteLimit(): void
+    {
+        $activationUrl = '/?edd_action=activate_license&license=DOO-TEST-KEY&url=second.example.com';
+        $first = $this->get($activationUrl);
+        $first->assertStatus(200);
+        $first->assertJSONFragment(['license' => 'valid', 'site_count' => 2, 'license_limit' => 2]);
+
+        $repeat = $this->get($activationUrl);
+        $repeat->assertStatus(200);
+        $repeat->assertJSONFragment(['license' => 'valid', 'site_count' => 2, 'license_limit' => 2]);
+        self::assertSame(2, $this->db->table('license_sites')->countAllResults());
+
+        $overLimit = $this->get('/?edd_action=activate_license&license=DOO-TEST-KEY&url=third.example.com');
+        $overLimit->assertStatus(200);
+        $overLimit->assertJSONFragment(['license' => 'invalid', 'error' => 'no_activations_left', 'site_count' => 2]);
+    }
+
     private function resetLicenseSchema(): void
     {
+        $prefix = $this->db->getPrefix();
+        $sqlite = $this->db->DBDriver === 'SQLite3';
+        $idColumn = $sqlite ? 'INTEGER PRIMARY KEY AUTOINCREMENT' : 'INT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY';
+        $engine = $sqlite ? '' : ' ENGINE=InnoDB DEFAULT CHARSET=utf8mb4';
+
         foreach (['license_logs', 'license_sites', 'licenses', 'blocked_targets', 'theme_products', 'app_settings'] as $table) {
-            $this->db->query('DROP TABLE IF EXISTS db_' . $table);
+            $this->db->query('DROP TABLE IF EXISTS ' . $prefix . $table);
         }
 
-        $this->db->query("CREATE TABLE db_blocked_targets (id INTEGER PRIMARY KEY AUTOINCREMENT, target VARCHAR(255) NOT NULL UNIQUE, reason VARCHAR(255) NOT NULL DEFAULT '', created_at DATETIME DEFAULT CURRENT_TIMESTAMP)");
-        $this->db->query("CREATE TABLE db_theme_products (id INTEGER PRIMARY KEY AUTOINCREMENT, product_slug VARCHAR(48) NOT NULL UNIQUE, name VARCHAR(128) NOT NULL, version VARCHAR(32) NOT NULL DEFAULT '1.0.0', info_url VARCHAR(2048) NOT NULL DEFAULT '', changelog TEXT NOT NULL DEFAULT '', package_url VARCHAR(2048) NOT NULL DEFAULT '', package_file VARCHAR(255) NOT NULL DEFAULT '', github_owner VARCHAR(39) NOT NULL DEFAULT '', github_repo VARCHAR(100) NOT NULL DEFAULT '', github_prefix VARCHAR(80) NOT NULL DEFAULT '', active INTEGER NOT NULL DEFAULT 1, updated_at DATETIME DEFAULT CURRENT_TIMESTAMP)");
-        $this->db->query("CREATE TABLE db_licenses (id INTEGER PRIMARY KEY AUTOINCREMENT, license_key VARCHAR(128) NOT NULL UNIQUE, product_slug VARCHAR(48) NOT NULL DEFAULT 'dooplay', status VARCHAR(20) NOT NULL DEFAULT 'valid', license_limit INTEGER NOT NULL DEFAULT 1, expires_at DATETIME NULL, customer_name VARCHAR(128) NOT NULL DEFAULT '', customer_email VARCHAR(160) NOT NULL DEFAULT '', payment_id VARCHAR(64) NOT NULL DEFAULT '', created_at DATETIME DEFAULT CURRENT_TIMESTAMP)");
-        $this->db->query("CREATE TABLE db_license_sites (id INTEGER PRIMARY KEY AUTOINCREMENT, license_id INTEGER NOT NULL, site_url VARCHAR(255) NOT NULL, activated_at DATETIME DEFAULT CURRENT_TIMESTAMP, UNIQUE(license_id, site_url))");
-        $this->db->query("CREATE TABLE db_license_logs (id INTEGER PRIMARY KEY AUTOINCREMENT, license_key VARCHAR(128) NOT NULL, action VARCHAR(32) NOT NULL, site_url VARCHAR(255) NOT NULL DEFAULT '', ip_address VARCHAR(45) NOT NULL DEFAULT '', status VARCHAR(32) NOT NULL DEFAULT '', created_at DATETIME DEFAULT CURRENT_TIMESTAMP)");
-        $this->db->query("CREATE TABLE db_app_settings (setting_key VARCHAR(64) PRIMARY KEY, setting_value TEXT NOT NULL, updated_at DATETIME DEFAULT CURRENT_TIMESTAMP)");
+        $this->db->query("CREATE TABLE {$prefix}blocked_targets (id {$idColumn}, target VARCHAR(255) NOT NULL UNIQUE, reason VARCHAR(255) NOT NULL DEFAULT '', created_at DATETIME DEFAULT CURRENT_TIMESTAMP){$engine}");
+        $this->db->query("CREATE TABLE {$prefix}theme_products (id {$idColumn}, product_slug VARCHAR(48) NOT NULL UNIQUE, name VARCHAR(128) NOT NULL, version VARCHAR(32) NOT NULL DEFAULT '1.0.0', info_url VARCHAR(2048) NOT NULL DEFAULT '', changelog VARCHAR(5000) NOT NULL DEFAULT '', package_url VARCHAR(2048) NOT NULL DEFAULT '', package_file VARCHAR(255) NOT NULL DEFAULT '', github_owner VARCHAR(39) NOT NULL DEFAULT '', github_repo VARCHAR(100) NOT NULL DEFAULT '', github_prefix VARCHAR(80) NOT NULL DEFAULT '', active INTEGER NOT NULL DEFAULT 1, updated_at DATETIME DEFAULT CURRENT_TIMESTAMP){$engine}");
+        $this->db->query("CREATE TABLE {$prefix}licenses (id {$idColumn}, license_key VARCHAR(128) NOT NULL UNIQUE, product_slug VARCHAR(48) NOT NULL DEFAULT 'dooplay', status VARCHAR(20) NOT NULL DEFAULT 'valid', license_limit INTEGER NOT NULL DEFAULT 1, expires_at DATETIME NULL, customer_name VARCHAR(128) NOT NULL DEFAULT '', customer_email VARCHAR(160) NOT NULL DEFAULT '', payment_id VARCHAR(64) NOT NULL DEFAULT '', created_at DATETIME DEFAULT CURRENT_TIMESTAMP){$engine}");
+        $this->db->query("CREATE TABLE {$prefix}license_sites (id {$idColumn}, license_id INTEGER NOT NULL, site_url VARCHAR(255) NOT NULL, activated_at DATETIME DEFAULT CURRENT_TIMESTAMP, UNIQUE(license_id, site_url)){$engine}");
+        $this->db->query("CREATE TABLE {$prefix}license_logs (id {$idColumn}, license_key VARCHAR(128) NOT NULL, action VARCHAR(32) NOT NULL, site_url VARCHAR(255) NOT NULL DEFAULT '', ip_address VARCHAR(45) NOT NULL DEFAULT '', status VARCHAR(32) NOT NULL DEFAULT '', created_at DATETIME DEFAULT CURRENT_TIMESTAMP){$engine}");
+        $this->db->query("CREATE TABLE {$prefix}app_settings (setting_key VARCHAR(64) PRIMARY KEY, setting_value VARCHAR(5000) NOT NULL, updated_at DATETIME DEFAULT CURRENT_TIMESTAMP){$engine}");
 
         $this->db->table('theme_products')->insert([
             'product_slug' => 'dooplay', 'name' => 'Dooplay', 'version' => '2.5.5', 'active' => 1,

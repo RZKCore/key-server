@@ -7,7 +7,7 @@
 
 **Atualização da Fase 1 (`5d217db`):** a raiz agora serve a home pública em GET sem ação; `edd_action` permanece no handler legado, ação desconhecida responde JSON `400`, POST sem ação responde `405` e respostas da API/preflight recebem `Cache-Control: no-store`. A loja segue em apresentação, sem checkout. O risco de download genérico sem validação da ativação do domínio continua aberto.
 
-**Cobertura automatizada da Fase 1:** testes com SQLite temporário verificam o catálogo da home, a preservação do despacho da API, o default legado `dooplay`, seleção de versão por slug do ZetaFlix, isolamento de licenças entre produtos e desativação de site. Transação de ativação, entrega real de ZIP, chamadas do Companion e regressão em WordPress/MySQL de homologação ainda precisam validação específica.
+**Cobertura automatizada da Fase 1:** testes com SQLite temporário verificam o catálogo da home, a preservação do despacho da API, o default legado `dooplay`, seleção de versão por slug do ZetaFlix, isolamento de licenças entre produtos, desativação e limite/idempotência de ativação. O workflow foi ampliado para MySQL 8.4 para conferir o bloqueio transacional com prefixo de tabela. Entrega real de ZIP, chamadas do Companion e regressão em WordPress de homologação ainda precisam validação específica.
 
 ## Resumo executivo
 

@@ -206,6 +206,12 @@ class Database extends Config
         // we don't overwrite live data on accident.
         if (ENVIRONMENT === 'testing') {
             $this->defaultGroup = 'tests';
+            $this->tests['hostname'] = env('database.tests.hostname', $this->tests['hostname']);
+            $this->tests['username'] = env('database.tests.username', $this->tests['username']);
+            $this->tests['password'] = env('database.tests.password', $this->tests['password']);
+            $this->tests['database'] = env('database.tests.database', $this->tests['database']);
+            $this->tests['DBDriver'] = env('database.tests.DBDriver', $this->tests['DBDriver']);
+            $this->tests['port'] = (int) env('database.tests.port', $this->tests['port']);
         }
     }
 }

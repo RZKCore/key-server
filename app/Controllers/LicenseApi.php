@@ -177,7 +177,9 @@ class LicenseApi extends Controller
             $expires = $license['expires_at'] ?: 'lifetime';
             if ($action === 'activate_license') {
                 $db->transBegin();
-                $locked = $db->query('SELECT * FROM licenses WHERE id = ? FOR UPDATE', [$id])->getRowArray();
+                $licenseTable = $db->protectIdentifiers('licenses', true);
+                $lockSuffix = $db->DBDriver === 'MySQLi' ? ' FOR UPDATE' : '';
+                $locked = $db->query('SELECT * FROM ' . $licenseTable . ' WHERE id = ?' . $lockSuffix, [$id])->getRowArray();
                 if (!$locked || $this->status($locked) !== 'valid') {
                     $db->transCommit();
                     $this->logAction($key, $action, $site, $locked ? $this->status($locked) : 'invalid');
