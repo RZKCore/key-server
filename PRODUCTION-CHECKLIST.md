@@ -33,4 +33,4 @@ Use esta lista em uma instalação de homologação com as mesmas versões de PH
 
 ## Critério para versão estável
 
-Publique `v0.1.0` somente depois de todos os passos acima passarem na hospedagem real, com cópia restaurada com sucesso, APIs do Dooplay funcionando e os checks do GitHub Actions verdes. Homologação confirmada pelo usuário em 2026-12-07; versão PHP e banco usados não foram informados.
+Todos os passos foram confirmados pelo usuário em 2026-12-07; versão PHP e banco usados não foram informados. A Release estável `v0.1.0` foi publicada após a homologação.
