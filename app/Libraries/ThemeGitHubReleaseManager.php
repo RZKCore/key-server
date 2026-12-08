@@ -18,6 +18,17 @@ class ThemeGitHubReleaseManager
     /** @return array{tag:string,version:string,name:string,asset_url:string,size:int,digest:string,notes:string,prerelease:bool} */
     public function latest(): array
     {
+        return $this->latestAsset('dooplay-');
+    }
+
+    /** @return array{tag:string,version:string,name:string,asset_url:string,size:int,digest:string,notes:string,prerelease:bool} */
+    public function latestCompanion(): array
+    {
+        return $this->latestAsset('rzk-dooplay-companion-');
+    }
+
+    private function latestAsset(string $prefix): array
+    {
         $releases = $this->request(self::API . '/releases?per_page=30');
         if (! is_array($releases)) {
             throw new RuntimeException(lang('Admin.theme.githubInvalidResponse'));
@@ -33,7 +44,7 @@ class ThemeGitHubReleaseManager
                 continue;
             }
             $version = ltrim($tag, 'vV');
-            $expected = 'dooplay-' . $version . '.zip';
+            $expected = $prefix . $version . '.zip';
             foreach (is_array($release['assets'] ?? null) ? $release['assets'] : [] as $asset) {
                 if (! is_array($asset) || ($asset['name'] ?? '') !== $expected || ! is_string($asset['url'] ?? null)) {
                     continue;
@@ -108,6 +119,11 @@ class ThemeGitHubReleaseManager
         }
         @chmod($path, 0600);
         return $path;
+    }
+
+    public function downloadCompanion(array $release): string
+    {
+        return $this->download($release);
     }
 
     private function request(string $url, string $accept = 'application/vnd.github+json', bool $details = false): ?array

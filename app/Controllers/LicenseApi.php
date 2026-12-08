@@ -44,6 +44,50 @@ class LicenseApi extends Controller
                 return $this->json(['license' => 'invalid', 'error' => 'blocked'], 403);
             }
 
+            if (in_array($action, ['get_companion_version', 'download_companion_package'], true)) {
+                if ($key === '' || $this->activeLicenseForSite($key, $site) === null) {
+                    $this->logAction($key ?: 'anonymous', $action, $site, 'denied');
+                    return $this->json(['error' => 'invalid_license'], 403);
+                }
+
+                $releaseManager = new \App\Libraries\ThemeGitHubReleaseManager();
+                if (! $releaseManager->configured()) {
+                    return $this->json(['error' => 'companion_unavailable'], 503);
+                }
+
+                try {
+                    $release = $releaseManager->latestCompanion();
+                    if ($action === 'get_companion_version') {
+                        $this->logAction($key, $action, $site, 'valid');
+                        return $this->json([
+                            'name' => 'RZK Dooplay Companion',
+                            'slug' => 'rzk-dooplay-companion',
+                            'version' => $release['version'],
+                            'prerelease' => $release['prerelease'],
+                            'requires' => '6.0',
+                            'requires_php' => '7.4',
+                            'tested' => $release['version'],
+                            'sha256' => preg_match('/^sha256:([a-f0-9]{64})$/i', (string) $release['digest'], $digest) ? strtolower($digest[1]) : '',
+                            'sections' => ['description' => 'Companion oficial para licença e atualizações do Dooplay.'],
+                        ]);
+                    }
+
+                    $path = $releaseManager->downloadCompanion($release);
+                    $filename = 'rzk-dooplay-companion-' . $release['version'] . '.zip';
+                    $this->logAction($key, $action, $site, 'valid');
+                    register_shutdown_function(static function () use ($path): void {
+                        if (is_file($path) && ! is_link($path)) {
+                            @unlink($path);
+                        }
+                    });
+                    return $this->response->download($path, null)->setFileName($filename);
+                } catch (Throwable $exception) {
+                    log_message('error', 'Falha ao consultar/baixar RZK Dooplay Companion pelo GitHub: {type}', ['type' => get_class($exception)]);
+                    $this->logAction($key, $action, $site, 'unavailable');
+                    return $this->json(['error' => 'companion_unavailable'], 503);
+                }
+            }
+
             if ($action === 'get_version') {
                 $settings = $this->settings();
                 $package = '';
@@ -239,6 +283,20 @@ class LicenseApi extends Controller
     private function findLicense(string $key): ?array
     {
         return db_connect()->table('licenses')->where('license_key', $key)->get()->getRowArray();
+    }
+
+    private function activeLicenseForSite(string $key, string $site): ?array
+    {
+        $license = $this->findLicense($key);
+        if (! $license || $this->status($license) !== 'valid') {
+            return null;
+        }
+
+        $active = db_connect()->table('license_sites')
+            ->where(['license_id' => (int) $license['id'], 'site_url' => $site])
+            ->countAllResults();
+
+        return $active > 0 ? $license : null;
     }
 
     private function status(array $license): string

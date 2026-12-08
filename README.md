@@ -24,6 +24,10 @@ As configurações de hospedagem, como URL e banco, ficam em `.env`. Atualizaç�
 
 Para publicar atualizações do tema diretamente de Releases privadas, crie um token fine-grained do GitHub com acesso somente de leitura ao conteúdo do repositório privado `RZKCore/dooplay_by_rzkcore`. No `.env` da raiz privada, defina `KEYSERVER_THEME_GITHUB_TOKEN=SEU_TOKEN`. Não envie o token ao WordPress nem o coloque em arquivos públicos. Em `/admin/theme`, confira a versão encontrada e use **Importar e publicar Release**; o servidor valida o ZIP, confere a versão interna e o SHA-256 informado pelo GitHub, e passa a entregá-lo após validar a licença. Esse recurso está incluído a partir da versão `0.1.1`.
 
+## Instalar o Companion pelo WordPress
+
+A partir de `0.1.2-beta.1`, a API pode consultar e entregar o ZIP oficial do `RZK Dooplay Companion` após validar uma licença ativa no domínio solicitado. A chave do GitHub permanece somente no `.env` do Key Server; o WordPress recebe metadados do pacote e o arquivo autorizado. O tema `2.5.11-beta.4` adiciona a aba **Plugins → Adicionar plugin → RZK Dooplay** com instalação pelo instalador nativo.
+
 Não é necessário executar Composer na hospedagem. Se a extração pelo Gerenciador de Arquivos do DirectAdmin falhar, use SSH na pasta `public_html`:
 
 ```sh
