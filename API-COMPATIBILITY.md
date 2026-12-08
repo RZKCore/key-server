@@ -1,6 +1,6 @@
 # Contrato atual da API de licenças
 
-Este documento registra o comportamento da API antes da loja (`a717ac8`) e as garantias de compatibilidade da home implementada em `bd57048` e seguintes. Ele descreve comportamento existente; não representa uma API nova.
+Este documento registra o comportamento da API antes da loja (`a717ac8`) e as garantias de compatibilidade da home implementada em `5d217db`. Ele descreve comportamento existente; não representa uma API nova.
 
 ## Endereços
 

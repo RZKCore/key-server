@@ -5,7 +5,7 @@
 **Snapshot local:** branch `main`, commit `f480feb` (`Scope generated license keys to products`), `VERSION` `0.1.3-beta.2`.  
 **GitHub consultado:** Release estável mais recente `v0.1.1`; a execução mais recente do workflow de Release para o commit `f480feb` terminou com sucesso. A versão local beta ainda não equivale a uma Release estável publicada.
 
-**Atualização da Fase 1:** a alteração em preparação faz a raiz servir a home pública em GET sem ação; `edd_action` permanece no handler legado, ação desconhecida responde JSON `400`, POST sem ação responde `405` e respostas da API/preflight recebem `Cache-Control: no-store`. A loja segue em apresentação, sem checkout. O risco de download genérico sem validação da ativação do domínio continua aberto.
+**Atualização da Fase 1 (`5d217db`):** a raiz agora serve a home pública em GET sem ação; `edd_action` permanece no handler legado, ação desconhecida responde JSON `400`, POST sem ação responde `405` e respostas da API/preflight recebem `Cache-Control: no-store`. A loja segue em apresentação, sem checkout. O risco de download genérico sem validação da ativação do domínio continua aberto.
 
 ## Resumo executivo
 
