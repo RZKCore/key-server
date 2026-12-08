@@ -108,7 +108,7 @@ return [
         'activate' => 'Ativar', 'deactivate' => 'Desativar', 'noLicenses' => 'Nenhuma licença encontrada',
         'removeFilters' => 'Tente remover alguns filtros.', 'createFirst' => 'Crie a primeira licença usando o botão acima.',
         'showing' => 'Mostrando', 'previous' => 'Página anterior', 'next' => 'Próxima página',
-        'copyFailed' => 'Não foi possível copiar automaticamente',
+        'copyFailed' => 'Não foi possível copiar automaticamente', 'copied' => 'Copiada', 'filtersActive' => 'Há filtros aplicados', 'clearFilters' => 'Limpar filtros',
     ],
     'licenseDetail' => [
         'title' => 'Detalhes da licença', 'unnamedCustomer' => 'Cliente sem nome', 'noEmail' => 'Sem e-mail cadastrado',

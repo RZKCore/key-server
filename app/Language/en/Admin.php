@@ -108,7 +108,7 @@ return [
         'activate' => 'Enable', 'deactivate' => 'Disable', 'noLicenses' => 'No licenses found',
         'removeFilters' => 'Try removing some filters.', 'createFirst' => 'Create the first license using the button above.',
         'showing' => 'Showing', 'previous' => 'Previous page', 'next' => 'Next page',
-        'copyFailed' => 'Could not copy automatically',
+        'copyFailed' => 'Could not copy automatically', 'copied' => 'Copied', 'filtersActive' => 'Filters are active', 'clearFilters' => 'Clear filters',
     ],
     'licenseDetail' => [
         'title' => 'License details', 'unnamedCustomer' => 'Unnamed customer', 'noEmail' => 'No email on file',
