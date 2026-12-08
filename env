@@ -67,3 +67,7 @@
 #--------------------------------------------------------------------
 
 # logger.threshold = 4
+
+# Read-only fine-grained GitHub token for the private Dooplay theme repository.
+# Set this in .env on the server. Never commit a real token.
+KEYSERVER_THEME_GITHUB_TOKEN =

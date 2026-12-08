@@ -650,6 +650,16 @@ class Admin extends Controller
         $packageFile = basename((string) ($settings['package_file'] ?? ''));
         $packagePath = $packageFile !== '' ? ROOTPATH . 'releases' . DIRECTORY_SEPARATOR . $packageFile : '';
         $packageExists = $packagePath !== '' && is_file($packagePath);
+        $githubManager = new \App\Libraries\ThemeGitHubReleaseManager();
+        $githubThemeRelease = null;
+        $githubThemeError = null;
+        if ($githubManager->configured()) {
+            try {
+                $githubThemeRelease = $githubManager->latest();
+            } catch (\Throwable $exception) {
+                $githubThemeError = $exception->getMessage();
+            }
+        }
 
         return view('admin/theme', [
             'username' => session()->get('admin_username'),
@@ -657,6 +667,9 @@ class Admin extends Controller
             'packageExists' => $packageExists,
             'packageSize' => $packageExists ? filesize($packagePath) : 0,
             'packageSha256' => $packageExists ? hash_file('sha256', $packagePath) : '',
+            'githubThemeConfigured' => $githubManager->configured(),
+            'githubThemeRelease' => $githubThemeRelease,
+            'githubThemeError' => $githubThemeError,
             'csrf' => csrf_field(),
             'version' => trim((string) @file_get_contents(ROOTPATH . 'VERSION')) ?: lang('Admin.common.unknownVersion'),
         ]);
@@ -757,6 +770,107 @@ class Admin extends Controller
 
         session()->setFlashdata('admin_message', lang('Admin.theme.saved'));
         return redirect()->to(site_url('admin/theme'));
+    }
+
+    public function importThemeFromGitHub(): \CodeIgniter\HTTP\RedirectResponse
+    {
+        if (! $this->isAdminAuthenticated()) {
+            return redirect()->to(site_url('admin/login'));
+        }
+
+        $temporaryPath = null;
+        try {
+            $manager = new \App\Libraries\ThemeGitHubReleaseManager();
+            $release = $manager->latest();
+            $temporaryPath = $manager->download($release);
+            $this->validateThemeReleaseZip($temporaryPath, $release['version']);
+
+            $releaseDir = ROOTPATH . 'releases';
+            if (! is_dir($releaseDir) && ! @mkdir($releaseDir, 0750, true) && ! is_dir($releaseDir)) {
+                throw new \RuntimeException(lang('Admin.theme.mkdirFailed'));
+            }
+            $sha256 = hash_file('sha256', $temporaryPath);
+            if (! is_string($sha256) || $sha256 === '') {
+                throw new \RuntimeException(lang('Admin.theme.githubPackageInvalid'));
+            }
+            $packageFile = 'dooplay-' . preg_replace('/[^A-Za-z0-9._-]/', '-', $release['version']) . '-' . substr($sha256, 0, 12) . '.zip';
+            $finalPath = $releaseDir . DIRECTORY_SEPARATOR . $packageFile;
+            if (! @rename($temporaryPath, $finalPath)) {
+                throw new \RuntimeException(lang('Admin.theme.savePackageFailed'));
+            }
+            $temporaryPath = null;
+            @chmod($finalPath, 0640);
+
+            $db = db_connect();
+            $settings = [
+                'theme_version' => $release['version'],
+                'theme_url' => 'https://github.com/RZKCore/dooplay_by_rzkcore/releases/tag/' . rawurlencode($release['tag']),
+                'package_url' => '',
+                'package_file' => $packageFile,
+                'changelog' => $release['notes'],
+            ];
+            try {
+                $db->transBegin();
+                foreach ($settings as $key => $value) {
+                    $exists = $db->table('app_settings')->where('setting_key', $key)->countAllResults();
+                    if ($exists) {
+                        $db->table('app_settings')->where('setting_key', $key)->update(['setting_value' => $value]);
+                    } else {
+                        $db->table('app_settings')->insert(['setting_key' => $key, 'setting_value' => $value]);
+                    }
+                }
+                if ($db->transStatus() === false) {
+                    throw new \RuntimeException(lang('Admin.theme.saveFailed'));
+                }
+                $db->transCommit();
+            } catch (\Throwable $exception) {
+                $db->transRollback();
+                @unlink($finalPath);
+                throw $exception;
+            }
+
+            session()->setFlashdata('admin_message', lang('Admin.theme.githubImported', [$release['version']]));
+        } catch (\Throwable $exception) {
+            if (is_string($temporaryPath) && is_file($temporaryPath)) {
+                @unlink($temporaryPath);
+            }
+            log_message('error', 'Falha ao importar Release privada do tema: {message}', ['message' => $exception->getMessage()]);
+            session()->setFlashdata('admin_error', $exception->getMessage());
+        }
+
+        return redirect()->to(site_url('admin/theme'));
+    }
+
+    private function validateThemeReleaseZip(string $path, string $version): void
+    {
+        $zip = new \ZipArchive();
+        if ($zip->open($path) !== true || $zip->numFiles < 2 || $zip->numFiles > 20000) {
+            throw new \RuntimeException(lang('Admin.theme.githubPackageInvalid'));
+        }
+        $hasStyle = false;
+        $hasFunctions = false;
+        for ($index = 0; $index < $zip->numFiles; $index++) {
+            $name = $zip->getNameIndex($index);
+            if (! is_string($name) || str_contains($name, "\0")) {
+                $zip->close();
+                throw new \RuntimeException(lang('Admin.theme.githubPackageInvalid'));
+            }
+            $normalized = str_replace('\\', '/', $name);
+            if (str_starts_with($normalized, '/') || str_contains($normalized, ':') || preg_match('~(?:^|/)\.\.(?:/|$)~', $normalized) || ! str_starts_with($normalized, 'dooplay/')) {
+                $zip->close();
+                throw new \RuntimeException(lang('Admin.theme.githubPackageInvalid'));
+            }
+            $hasStyle = $hasStyle || $normalized === 'dooplay/style.css';
+            $hasFunctions = $hasFunctions || $normalized === 'dooplay/functions.php';
+        }
+        $style = $zip->getFromName('dooplay/style.css');
+        $functions = $zip->getFromName('dooplay/functions.php');
+        $zip->close();
+        if (! $hasStyle || ! $hasFunctions || ! is_string($style) || ! is_string($functions)
+            || ! preg_match('/^Version:\s*' . preg_quote($version, '/') . '\s*$/mi', $style)
+            || ! preg_match("/define\\(\\s*['\"]DOO_VERSION['\"]\\s*,\\s*['\"]" . preg_quote($version, '/') . "['\"]\\s*\\)/", $functions)) {
+            throw new \RuntimeException(lang('Admin.theme.githubVersionMismatch'));
+        }
     }
 
     public function licenseDetail(int $id): string|\CodeIgniter\HTTP\RedirectResponse
