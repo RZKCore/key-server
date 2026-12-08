@@ -22,7 +22,7 @@ O instalador cria as tabelas e grava `.env` e `install.lock` na raiz privada da 
 
 As configurações de hospedagem, como URL e banco, ficam em `.env`. Atualizações pelo painel também atualizam `app/Config/App.php` e `app/Config/Database.php`; mantenha ajustes locais dessas configurações em `.env`, não em cópias editadas dos arquivos do projeto.
 
-Para publicar atualizações do tema diretamente de Releases privadas, crie um token fine-grained do GitHub com acesso somente de leitura ao conteúdo do repositório privado `RZKCore/dooplay_by_rzkcore`. No `.env` da raiz privada, defina `KEYSERVER_THEME_GITHUB_TOKEN=SEU_TOKEN`. Não envie o token ao WordPress nem o coloque em arquivos públicos. Em `/admin/theme`, confira a versão encontrada e use **Importar e publicar Release**; o servidor valida o ZIP, confere a versão interna e o SHA-256 informado pelo GitHub, e passa a entregá-lo após validar a licença.
+Para publicar atualizações do tema diretamente de Releases privadas, crie um token fine-grained do GitHub com acesso somente de leitura ao conteúdo do repositório privado `RZKCore/dooplay_by_rzkcore`. No `.env` da raiz privada, defina `KEYSERVER_THEME_GITHUB_TOKEN=SEU_TOKEN`. Não envie o token ao WordPress nem o coloque em arquivos públicos. Em `/admin/theme`, confira a versão encontrada e use **Importar e publicar Release**; o servidor valida o ZIP, confere a versão interna e o SHA-256 informado pelo GitHub, e passa a entregá-lo após validar a licença. Esse recurso está incluído a partir da beta25.
 
 Não é necessário executar Composer na hospedagem. Se a extração pelo Gerenciador de Arquivos do DirectAdmin falhar, use SSH na pasta `public_html`:
 
@@ -71,7 +71,7 @@ Se a hospedagem bloquear conexões HTTPS de saída ou não tiver a extensão PHP
 Na primeira versão que introduz o atualizador, instalações anteriores precisam receber uma única atualização de arquivos por SSH/DirectAdmin. Envie o ZIP para `public_html` e execute o comando abaixo nessa pasta. Ele atualiza o código e as dependências, mantendo `.env`, `install.lock` e `writable/` intactos. Depois dessa atualização inicial, as próximas podem ser feitas pelo painel.
 
 ```sh
-  unzip -o key-server-v0.1.0-beta.24.zip app public vendor composer.json composer.lock env LICENSE preload.php README.md spark VERSION
+  unzip -o key-server-v0.1.0-beta.25.zip app public vendor composer.json composer.lock env LICENSE preload.php README.md spark VERSION
 ```
 
 O banco, `.env`, `install.lock`, `writable/` e `releases/` são preservados durante a atualização. As atualizações não executam o instalador novamente. Mantenha espaço livre em disco para o pacote temporário e o backup. O PHP precisa poder gravar nos arquivos da aplicação e em `writable/`; se a hospedagem bloquear isso, envie a atualização por SSH ou peça ao suporte para ajustar o proprietário/permissões.

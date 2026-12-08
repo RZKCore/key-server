@@ -22,7 +22,8 @@ class Admin extends Controller
     public function login(): string|\CodeIgniter\HTTP\RedirectResponse
     {
         helper('form');
-        $loginBucket = 'admin-login:' . hash('sha256', $this->request->getIPAddress());
+        // CI4 cache keys reject reserved characters such as ':'.
+        $loginBucket = 'admin-login-' . hash('sha256', $this->request->getIPAddress());
         if (! service('throttler')->check($loginBucket, 8, 60)) {
             return view('admin/login', ['csrf' => csrf_field(), 'error' => lang('Admin.login.tooManyAttempts')]);
         }
