@@ -18,7 +18,7 @@ Evoluir o Key Server para operar a RZKStore como loja de produtos digitais da RZ
 
 ## Fase 1 — arquitetura e proteção da API
 
-**Progresso:** contrato registrado em [API-COMPATIBILITY.md](API-COMPATIBILITY.md); `GET /` sem ação agora abre a home pública, ações `edd_action` seguem na API, ações desconhecidas retornam JSON `400`, `OPTIONS` preserva CORS e a API envia `no-store`. Testes de rota para home, ação desconhecida e preflight foram adicionados, assim como workflow CI para testes em push/PR. As regras de emissão/ativação/download permanecem sem mudança. Ainda falta testar ações conhecidas contra banco de homologação e realizar regressão no Dooplay/ZetaFlix instalados.
+**Progresso:** contrato registrado em [API-COMPATIBILITY.md](API-COMPATIBILITY.md); `GET /` sem ação agora abre a home pública, ações `edd_action` seguem na API, ações desconhecidas retornam JSON `400`, `OPTIONS` preserva CORS e a API envia `no-store`. O workflow CI executa os testes em push/PR. Testes de integração com SQLite temporário cobrem home, ação desconhecida, preflight, versão Dooplay por padrão, versão do ZetaFlix por slug, isolamento de produto em licença e desativação de site; a suíte local completa passou com 13 testes e 37 verificações. As regras de emissão/ativação/download permanecem sem mudança. Ainda faltam testes de ativação transacional, download de ZIP e Companion em MySQL/homologação e regressão nos temas instalados.
 
 - Separar conceitualmente loja, licenciamento, distribuição de arquivos e painel administrativo.
 - Fazer a raiz servir a loja para navegação normal e encaminhar ações `edd_action` para o handler compatível.

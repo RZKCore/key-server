@@ -7,6 +7,8 @@
 
 **Atualização da Fase 1 (`5d217db`):** a raiz agora serve a home pública em GET sem ação; `edd_action` permanece no handler legado, ação desconhecida responde JSON `400`, POST sem ação responde `405` e respostas da API/preflight recebem `Cache-Control: no-store`. A loja segue em apresentação, sem checkout. O risco de download genérico sem validação da ativação do domínio continua aberto.
 
+**Cobertura automatizada da Fase 1:** testes com SQLite temporário verificam o catálogo da home, a preservação do despacho da API, o default legado `dooplay`, seleção de versão por slug do ZetaFlix, isolamento de licenças entre produtos e desativação de site. Transação de ativação, entrega real de ZIP, chamadas do Companion e regressão em WordPress/MySQL de homologação ainda precisam validação específica.
+
 ## Resumo executivo
 
 O projeto já é uma base funcional de **servidor de licenças e distribuição de atualizações**. Ele suporta produtos identificados por `product_slug`, licenças vinculadas a produtos, administração de versões/pacotes e integração com Releases privadas do GitHub. A compatibilidade do Dooplay usa a API existente na raiz.
