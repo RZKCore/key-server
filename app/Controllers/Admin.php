@@ -529,6 +529,21 @@ class Admin extends Controller
         }
 
         $db = db_connect();
+        $appConfig = config(\Config\App::class);
+        $cookieConfig = config(\Config\Cookie::class);
+        $filtersConfig = config(\Config\Filters::class);
+        $installerLocked = is_file(ROOTPATH . 'install.lock') && is_file(ROOTPATH . '.env');
+        $readinessChecks = [
+            ['label' => lang('Admin.settings.checkProduction'), 'ok' => ENVIRONMENT === 'production'],
+            ['label' => lang('Admin.settings.checkHttps'), 'ok' => $this->request->isSecure() && $appConfig->forceGlobalSecureRequests],
+            ['label' => lang('Admin.settings.checkCookie'), 'ok' => $cookieConfig->secure],
+            ['label' => lang('Admin.settings.checkDatabaseDebug'), 'ok' => ! $db->DBDebug],
+            ['label' => lang('Admin.settings.checkHeaders'), 'ok' => in_array('secureheaders', $filtersConfig->required['after'], true) || in_array('secureheaders', $filtersConfig->globals['after'], true)],
+            ['label' => lang('Admin.settings.checkDebug'), 'ok' => defined('CI_DEBUG') && CI_DEBUG === false],
+            ['label' => lang('Admin.settings.checkWritable'), 'ok' => is_dir(WRITEPATH) && is_writable(WRITEPATH)],
+            ['label' => lang('Admin.settings.checkInstaller'), 'ok' => $installerLocked],
+        ];
+
         return view('admin/settings', [
             'username' => session()->get('admin_username'),
             'admins' => $db->table('admin_users')->orderBy('username', 'ASC')->get()->getResultArray(),
@@ -540,6 +555,7 @@ class Admin extends Controller
                 'writable' => is_writable(WRITEPATH),
                 'version' => trim((string) @file_get_contents(ROOTPATH . 'VERSION')) ?: lang('Admin.common.unknownVersion'),
             ],
+            'readinessChecks' => $readinessChecks,
             'csrf' => csrf_field(),
             'version' => trim((string) @file_get_contents(ROOTPATH . 'VERSION')) ?: lang('Admin.common.unknownVersion'),
         ]);

@@ -62,6 +62,13 @@ return [
         'php' => 'PHP', 'framework' => 'CodeIgniter', 'database' => 'Banco', 'secureConnection' => 'Conexão segura',
         'writePermission' => 'Escrita em writable', 'available' => 'Disponível', 'noPermission' => 'Sem permissão',
         'secretsNote' => 'Credenciais do banco, token da API e outros segredos não são exibidos nesta página.',
+        'productionReadiness' => 'Prontidão para produção', 'readinessTitle' => 'Verificações do servidor', 'readinessDescription' => 'Verificações da configuração desta requisição; recuperação de backup e funcionamento do Dooplay exigem homologação separada.',
+        'readinessCount' => '{0} de {1} verificações aprovadas', 'allChecksPassed' => 'Todas as verificações automáticas passaram.', 'checksNeedAttention' => 'Resolva os itens abaixo antes de confiar neste servidor em produção.',
+        'passed' => 'Pronto', 'needsAttention' => 'Precisa de atenção', 'checkProduction' => 'Ambiente de produção está ativo',
+        'checkHttps' => 'Esta requisição usa HTTPS e o redirecionamento está ativo', 'checkCookie' => 'Cookies de sessão usam a opção Secure em HTTPS',
+        'checkDatabaseDebug' => 'Detalhes de erro do banco estão desativados', 'checkHeaders' => 'Cabeçalhos de segurança estão ativos',
+        'checkDebug' => 'Modo de depuração do framework está desativado', 'checkWritable' => 'A pasta privada writable está disponível',
+        'checkInstaller' => 'Instalador está bloqueado e .env existe',
         'sidebarHint' => 'Gerencie administradores e consulte o estado operacional.',
     ],
     'messages' => [

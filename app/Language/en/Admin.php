@@ -62,6 +62,13 @@ return [
         'php' => 'PHP', 'framework' => 'CodeIgniter', 'database' => 'Database', 'secureConnection' => 'Secure connection',
         'writePermission' => 'Writable directory access', 'available' => 'Available', 'noPermission' => 'No permission',
         'secretsNote' => 'Database credentials, API tokens, and other secrets are never shown on this page.',
+        'productionReadiness' => 'Production readiness', 'readinessTitle' => 'Server checks', 'readinessDescription' => 'Configuration checks for this request; backup recovery and Dooplay behavior need a separate staging review.',
+        'readinessCount' => '{0} of {1} checks passed', 'allChecksPassed' => 'All automatic checks passed.', 'checksNeedAttention' => 'Resolve the items below before relying on this server in production.',
+        'passed' => 'Ready', 'needsAttention' => 'Needs attention', 'checkProduction' => 'Production environment is active',
+        'checkHttps' => 'This request uses HTTPS and HTTPS redirects are enabled', 'checkCookie' => 'Session cookies use the Secure flag for HTTPS',
+        'checkDatabaseDebug' => 'Database error details are disabled', 'checkHeaders' => 'Security response headers are enabled',
+        'checkDebug' => 'Framework debug mode is disabled', 'checkWritable' => 'The private writable directory is available',
+        'checkInstaller' => 'Installer is locked and .env exists',
         'sidebarHint' => 'Manage administrators and review operational status.',
     ],
     'messages' => [

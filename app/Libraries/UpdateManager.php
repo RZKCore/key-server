@@ -17,7 +17,7 @@ class UpdateManager
     private const MAX_ARCHIVE_ENTRIES = 20000;
 
     private const ALLOWED_DIRECTORIES = ['app', 'public', 'vendor'];
-    private const ALLOWED_FILES = ['composer.json', 'composer.lock', 'env', 'LICENSE', 'README.md', 'preload.php', 'spark', 'VERSION'];
+    private const ALLOWED_FILES = ['composer.json', 'composer.lock', 'env', 'LICENSE', 'README.md', 'PRODUCTION-CHECKLIST.md', 'preload.php', 'spark', 'VERSION'];
 
     /** @return array{version: string, files: int, backup: string, migrations: list<string>} */
     public function apply(UploadedFile $upload): array
